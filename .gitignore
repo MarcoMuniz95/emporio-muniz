@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-server/
+data/*.sqlite
+data/*.sqlite-wal
+data/*.sqlite-shm
+uploads/*
+!uploads/.gitkeep
+.env
+*.log
