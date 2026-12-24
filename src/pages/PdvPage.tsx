@@ -16,6 +16,7 @@ import {
   Trash2,
   Unlock,
   UserPlus,
+  Users,
   XCircle,
 } from 'lucide-react';
 import {
@@ -34,6 +35,7 @@ import type {
   Sale,
 } from '@shared/types';
 import { useAuth } from '@/contexts/AuthContext';
+import { useBranding } from '@/contexts/BrandingContext';
 import { apiFetch } from '@/lib/api';
 import { useToast } from '@/components/ToastProvider';
 import { Badge } from '@/components/ui/Badge';
@@ -48,6 +50,7 @@ interface CartItem {
 
 export function PdvPage() {
   const { hasPermission } = useAuth();
+  const { branding } = useBranding();
   const { toast } = useToast();
   const canCancelDirect = hasPermission('pdv.cancel');
   const canManageRegister = hasPermission('cash_register.manage');
@@ -88,10 +91,80 @@ export function PdvPage() {
 
   // Split payment option
   const [splitMode, setSplitMode] = useState(false);
-  const [splitPayments, setSplitPayments] = useState<Array<{ methodId: string; amountStr: string }>>([
-    { methodId: 'pix', amountStr: '0,00' },
-    { methodId: 'dinheiro', amountStr: '0,00' },
+  const [splitPeopleCount, setSplitPeopleCount] = useState(2);
+  const [splitPayments, setSplitPayments] = useState<
+    Array<{ methodId: string; amountStr: string; locked: boolean }>
+  >([
+    { methodId: 'pix', amountStr: '0,00', locked: false },
+    { methodId: 'dinheiro', amountStr: '0,00', locked: false },
   ]);
+
+  const buildEqualSplitPayments = useCallback(
+    (
+      total: number,
+      peopleCount: number,
+      prevRows: Array<{ methodId: string; amountStr: string; locked?: boolean }>,
+    ) => {
+      const count = Math.max(2, Math.min(20, Math.floor(peopleCount) || 2));
+      const baseCents = Math.floor(total / count);
+      const remainderCents = total - baseCents * count;
+      const defaultMethodId = paymentMethods[0]?.id ?? 'pix';
+
+      return Array.from({ length: count }, (_, idx) => {
+        const cents = idx < remainderCents ? baseCents + 1 : baseCents;
+        const methodId = prevRows[idx]?.methodId ?? defaultMethodId;
+        return {
+          methodId,
+          amountStr: (cents / 100).toFixed(2).replace('.', ','),
+          locked: false,
+        };
+      });
+    },
+    [paymentMethods],
+  );
+
+  const handleSplitAmountChange = (editedIdx: number, rawValue: string) => {
+    setSplitPayments((prev) => {
+      const next = prev.map((row, idx) =>
+        idx === editedIdx ? { ...row, amountStr: rawValue, locked: true } : { ...row },
+      );
+
+      let unlockedIndices = next
+        .map((row, idx) => (!row.locked && idx !== editedIdx ? idx : -1))
+        .filter((idx) => idx >= 0);
+
+      // If all other rows were already locked, unlock them so the remainder still rebalances dynamically
+      if (unlockedIndices.length === 0) {
+        unlockedIndices = next
+          .map((_, idx) => (idx !== editedIdx ? idx : -1))
+          .filter((idx) => idx >= 0);
+        for (const uIdx of unlockedIndices) {
+          next[uIdx].locked = false;
+        }
+      }
+
+      const lockedSumCents = next.reduce((acc, row, idx) => {
+        if (idx === editedIdx || row.locked) {
+          return acc + Math.max(0, parseCurrencyInputToCents(row.amountStr));
+        }
+        return acc;
+      }, 0);
+
+      const remainingCents = Math.max(0, totalCents - lockedSumCents);
+      const targetCount = unlockedIndices.length;
+
+      if (targetCount > 0) {
+        const baseCents = Math.floor(remainingCents / targetCount);
+        const remainderCents = remainingCents - baseCents * targetCount;
+        unlockedIndices.forEach((uIdx, pos) => {
+          const cents = pos < remainderCents ? baseCents + 1 : baseCents;
+          next[uIdx].amountStr = (cents / 100).toFixed(2).replace('.', ',');
+        });
+      }
+
+      return next;
+    });
+  };
 
   // Quick customer modal
   const [quickCustOpen, setQuickCustOpen] = useState(false);
@@ -278,6 +351,17 @@ export function PdvPage() {
     netAfterItemDisc - saleDiscountCents - couponDiscountCents - loyaltyDiscountCents,
   );
 
+  // Recalculate equal split automatically when splitMode, people count, or total changes
+  useEffect(() => {
+    if (!splitMode) return;
+    setSplitPayments((prev) => buildEqualSplitPayments(totalCents, splitPeopleCount, prev));
+  }, [splitMode, splitPeopleCount, totalCents, buildEqualSplitPayments]);
+
+  const splitSumCents = useMemo(
+    () => splitPayments.reduce((acc, sp) => acc + parseCurrencyInputToCents(sp.amountStr), 0),
+    [splitPayments],
+  );
+
   const selectedMethod = paymentMethods.find((m) => m.id === selectedMethodId);
   const cashReceivedCents = parseCurrencyInputToCents(cashReceivedStr || '0');
   const changeCents =
@@ -383,6 +467,7 @@ export function PdvPage() {
       setCashReceivedStr('');
       setSaleNotes('');
       setSplitMode(false);
+      setSplitPeopleCount(2);
       await loadAll();
       searchRef.current?.focus();
     } catch (err) {
@@ -514,12 +599,12 @@ export function PdvPage() {
         subtitle="Atendimento ágil com leitor de código de barras, controle FEFO, fidelidade e fechamento de caixa."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex rounded-xl border border-[#303630]/10 bg-white p-1">
+            <div className="surface-card flex flex-wrap gap-1 rounded-xl bg-white p-1">
               <button
                 type="button"
                 onClick={() => setTab('caixa')}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  tab === 'caixa' ? 'bg-[#244B36] text-white' : 'text-[#303630]/75 hover:bg-[#F1F2EF]'
+                  tab === 'caixa' ? 'bg-brand-primary text-white' : 'text-brand-text/75 hover:bg-brand-muted'
                 }`}
               >
                 <ShoppingCart className="h-3.5 w-3.5" />
@@ -529,7 +614,7 @@ export function PdvPage() {
                 type="button"
                 onClick={() => setTab('historico')}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  tab === 'historico' ? 'bg-[#244B36] text-white' : 'text-[#303630]/75 hover:bg-[#F1F2EF]'
+                  tab === 'historico' ? 'bg-brand-primary text-white' : 'text-brand-text/75 hover:bg-brand-muted'
                 }`}
               >
                 <History className="h-3.5 w-3.5" />
@@ -540,7 +625,7 @@ export function PdvPage() {
                   type="button"
                   onClick={() => setTab('sessoes')}
                   className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                    tab === 'sessoes' ? 'bg-[#244B36] text-white' : 'text-[#303630]/75 hover:bg-[#F1F2EF]'
+                    tab === 'sessoes' ? 'bg-brand-primary text-white' : 'text-brand-text/75 hover:bg-brand-muted'
                   }`}
                 >
                   <CreditCard className="h-3.5 w-3.5" />
@@ -557,7 +642,7 @@ export function PdvPage() {
                     setCountedCashStr((currentRegister.expectedCashCents / 100).toFixed(2).replace('.', ','));
                     setCloseRegModal(true);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#244B36]/30 bg-white px-3.5 py-2 text-xs font-semibold text-[#244B36] hover:bg-[#F5F0E6]"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-brand-primary/30 bg-white px-3.5 py-2 text-xs font-semibold text-brand-primary hover:bg-brand-bg"
                 >
                   <Lock className="h-3.5 w-3.5" />
                   Fechar Caixa ({formatBRL(currentRegister.expectedCashCents)})
@@ -566,7 +651,7 @@ export function PdvPage() {
                 <button
                   type="button"
                   onClick={() => setOpenRegModal(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#71865A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#5e714a]"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-brand-secondary px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-secondary-hover"
                 >
                   <Unlock className="h-3.5 w-3.5" />
                   Abrir Caixa
@@ -580,9 +665,9 @@ export function PdvPage() {
         <div className="grid gap-5 lg:grid-cols-12">
           {/* Left: Product Picker & Barcode */}
           <div className="space-y-4 lg:col-span-7">
-            <div className="rounded-2xl border border-[#303630]/8 bg-white p-4 shadow-xs">
+            <div className="surface-card rounded-2xl bg-white p-4">
               <div className="relative">
-                <Barcode className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-[#244B36]" />
+                <Barcode className="pointer-events-none absolute top-1/2 start-3.5 h-5 w-5 -translate-y-1/2 text-brand-primary" />
                 <input
                   ref={searchRef}
                   autoFocus
@@ -590,9 +675,9 @@ export function PdvPage() {
                   onChange={(e) => setSearchTerm(e.target.value)}
                   onKeyDown={handleBarcodeEnter}
                   placeholder="Leia o código de barras (Enter) ou pesquise por nome / código interno..."
-                  className="w-full rounded-xl border border-[#244B36]/25 bg-[#F5F0E6]/40 py-3 pr-10 pl-11 text-sm font-medium outline-none transition focus:border-[#244B36] focus:bg-white"
+                  className="w-full rounded-xl border border-brand-primary/25 bg-brand-bg/40 py-3 pe-10 ps-11 text-sm font-medium outline-none transition focus:border-brand-primary focus:bg-white"
                 />
-                <Search className="pointer-events-none absolute top-1/2 right-3.5 h-4 w-4 -translate-y-1/2 text-[#303630]/40" />
+                <Search className="pointer-events-none absolute top-1/2 end-3.5 h-4 w-4 -translate-y-1/2 text-brand-text/40" />
               </div>
             </div>
 
@@ -605,31 +690,31 @@ export function PdvPage() {
                     type="button"
                     disabled={noStock}
                     onClick={() => addProductToCart(p)}
-                    className={`group flex flex-col justify-between rounded-2xl border bg-white p-4 text-left shadow-xs transition ${
+                    className={`group flex flex-col justify-between rounded-2xl bg-white p-4 text-start ${
                       noStock
-                        ? 'cursor-not-allowed border-red-200/70 opacity-60'
-                        : 'border-[#303630]/8 hover:border-[#244B36] hover:shadow-md'
+                        ? 'cursor-not-allowed border border-red-200/70 opacity-60'
+                        : 'surface-card-interactive hover:border-brand-primary/40'
                     }`}
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2">
-                        <span className="rounded-md bg-[#F1F2EF] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#303630]/75">
+                        <span className="rounded-md bg-brand-muted px-2 py-0.5 font-mono text-[10px] font-semibold text-brand-text/75">
                           {p.internalCode}
                         </span>
                         <Badge tone={noStock ? 'danger' : p.stockQty <= p.minStock ? 'warning' : 'olive'}>
                           {formatQty(p.stockQty)} {p.unit}
                         </Badge>
                       </div>
-                      <h3 className="mt-2.5 line-clamp-2 text-sm font-semibold text-[#303630] group-hover:text-[#244B36]">
+                      <h3 className="mt-2.5 line-clamp-2 text-sm font-semibold text-brand-text group-hover:text-brand-primary">
                         {p.name}
                       </h3>
-                      <p className="mt-0.5 text-[11px] text-[#303630]/60">{p.categoryName}</p>
+                      <p className="mt-0.5 text-[11px] text-brand-text/60">{p.categoryName}</p>
                     </div>
-                    <div className="mt-3 flex items-baseline justify-between border-t border-[#F1F2EF] pt-2.5">
-                      <span className="text-base font-bold text-[#244B36] tabular-nums">
+                    <div className="mt-3 flex items-baseline justify-between border-t border-brand-muted pt-2.5">
+                      <span className="text-base font-bold text-brand-primary tabular-nums">
                         {formatBRL(p.salePriceCents)}
                       </span>
-                      <span className="text-[11px] text-[#303630]/55">/{p.unit}</span>
+                      <span className="text-[11px] text-brand-text/55">/{p.unit}</span>
                     </div>
                   </button>
                 );
@@ -638,18 +723,18 @@ export function PdvPage() {
           </div>
 
           {/* Right: Cart & Payment */}
-          <div className="flex flex-col rounded-2xl border border-[#303630]/10 bg-white shadow-sm lg:col-span-5">
+          <div className="surface-card flex flex-col rounded-2xl bg-white lg:col-span-5">
             {/* Customer selector */}
-            <div className="border-b border-[#F1F2EF] p-4">
+            <div className="border-b border-brand-muted p-4">
               <div className="flex items-center justify-between gap-2">
-                <label className="text-xs font-semibold uppercase tracking-wide text-[#303630]/70">
+                <label className="text-xs font-semibold uppercase tracking-wide text-brand-text/70">
                   Cliente (Opcional / Fidelidade)
                 </label>
                 {hasPermission('customers.manage') && (
                   <button
                     type="button"
                     onClick={() => setQuickCustOpen(true)}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#244B36] hover:underline"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-brand-primary hover:underline"
                   >
                     <UserPlus className="h-3.5 w-3.5" />
                     Cadastro rápido
@@ -662,7 +747,7 @@ export function PdvPage() {
                   setSelectedCustomerId(e.target.value ? Number(e.target.value) : '');
                   setRedeemPointsInput('0');
                 }}
-                className="mt-1.5 w-full rounded-xl border border-[#303630]/15 bg-[#F1F2EF]/40 px-3 py-2 text-sm outline-none focus:border-[#244B36] focus:bg-white"
+                className="mt-1.5 w-full rounded-xl border border-brand-text/15 bg-brand-muted/40 px-3 py-2 text-sm outline-none focus:border-brand-primary focus:bg-white"
               >
                 <option value="">Consumidor Final (não identificado)</option>
                 {customers.map((c) => (
@@ -672,9 +757,9 @@ export function PdvPage() {
                 ))}
               </select>
               {selectedCustomer && (
-                <div className="mt-2 flex items-center justify-between rounded-xl bg-[#F5F0E6] px-3 py-2 text-xs">
-                  <span className="flex items-center gap-1.5 font-medium text-[#244B36]">
-                    <Award className="h-4 w-4 text-[#71865A]" />
+                <div className="mt-2 flex items-center justify-between rounded-xl bg-brand-bg px-3 py-2 text-xs">
+                  <span className="flex items-center gap-1.5 font-medium text-brand-primary">
+                    <Award className="h-4 w-4 text-brand-secondary" />
                     Saldo: <strong>{selectedCustomer.loyaltyPoints} pts</strong>
                   </span>
                   {selectedCustomer.loyaltyPoints >= loyaltyConfig.minRedeemPoints && (
@@ -686,7 +771,7 @@ export function PdvPage() {
                         max={selectedCustomer.loyaltyPoints}
                         value={redeemPointsInput}
                         onChange={(e) => setRedeemPointsInput(e.target.value)}
-                        className="w-16 rounded-lg border border-[#303630]/20 bg-white px-2 py-0.5 text-right text-xs tabular-nums"
+                        className="w-16 rounded-lg border border-brand-text/20 bg-white px-2 py-0.5 text-end text-xs tabular-nums"
                       />
                     </div>
                   )}
@@ -695,10 +780,10 @@ export function PdvPage() {
             </div>
 
             {/* Cart Items */}
-            <div className="max-h-72 flex-1 divide-y divide-[#F1F2EF] overflow-y-auto px-4">
+            <div className="max-h-72 flex-1 divide-y divide-brand-muted overflow-y-auto overscroll-contain px-4">
               {cart.length === 0 ? (
-                <div className="flex h-40 flex-col items-center justify-center text-center text-xs text-[#303630]/55">
-                  <ShoppingCart className="mb-2 h-7 w-7 text-[#71865A]/60" />
+                <div className="flex h-40 flex-col items-center justify-center text-center text-xs text-brand-text/55">
+                  <ShoppingCart className="mb-2 h-7 w-7 text-brand-secondary/60" />
                   Adicione produtos clicando nos cards ou usando o leitor de código de barras.
                 </div>
               ) : (
@@ -709,23 +794,23 @@ export function PdvPage() {
                     <div key={item.product.id} className="py-3">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-semibold text-[#303630]">
+                          <p className="truncate text-sm font-semibold text-brand-text">
                             {item.product.name}
                           </p>
-                          <p className="text-xs text-[#303630]/60 tabular-nums">
+                          <p className="text-xs text-brand-text/60 tabular-nums">
                             {formatBRL(item.product.salePriceCents)} / {item.product.unit}
                           </p>
                         </div>
                         <button
                           type="button"
                           onClick={() => updateItemQty(item.product.id, 0)}
-                          className="rounded-md p-1 text-[#303630]/45 hover:bg-red-50 hover:text-red-700"
+                          className="rounded-md p-1 text-brand-text/45 hover:bg-red-50 hover:text-red-700"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
                       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-1 rounded-lg border border-[#303630]/15 bg-[#F1F2EF]/50 p-0.5">
+                        <div className="flex items-center gap-1 rounded-lg border border-brand-text/15 bg-brand-muted/50 p-0.5">
                           <button
                             type="button"
                             onClick={() => updateItemQty(item.product.id, item.qty - 1)}
@@ -751,14 +836,14 @@ export function PdvPage() {
                         </div>
 
                         <div className="flex items-center gap-2">
-                          <span className="text-[11px] text-[#303630]/60">Desc. R$:</span>
+                          <span className="text-[11px] text-brand-text/60">Desc. R$:</span>
                           <input
                             type="text"
                             defaultValue={(item.discountCents / 100).toFixed(2).replace('.', ',')}
                             onBlur={(e) => updateItemDiscount(item.product.id, e.target.value)}
-                            className="w-16 rounded-lg border border-[#303630]/15 px-2 py-0.5 text-right text-xs tabular-nums"
+                            className="w-16 rounded-lg border border-brand-text/15 px-2 py-0.5 text-end text-xs tabular-nums"
                           />
-                          <span className="min-w-[74px] text-right text-sm font-bold text-[#244B36] tabular-nums">
+                          <span className="min-w-[74px] text-end text-sm font-bold text-brand-primary tabular-nums">
                             {formatBRL(lineTotal)}
                           </span>
                         </div>
@@ -770,10 +855,10 @@ export function PdvPage() {
             </div>
 
             {/* Discounts, Coupon & Payment */}
-            <div className="space-y-3 border-t border-[#F1F2EF] bg-[#F1F2EF]/40 p-4">
-              <div className="grid grid-cols-2 gap-2">
-                <div className="flex items-center gap-1.5 rounded-xl border border-[#303630]/15 bg-white px-2.5 py-1.5">
-                  <Tag className="h-3.5 w-3.5 shrink-0 text-[#71865A]" />
+            <div className="space-y-3 border-t border-brand-muted bg-brand-muted/40 p-4">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div className="flex items-center gap-1.5 rounded-xl border border-brand-text/15 bg-white px-2.5 py-1.5">
+                  <Tag className="h-3.5 w-3.5 shrink-0 text-brand-secondary" />
                   <input
                     value={couponCode}
                     onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
@@ -783,36 +868,36 @@ export function PdvPage() {
                   <button
                     type="button"
                     onClick={handleApplyCoupon}
-                    className="text-[11px] font-bold text-[#244B36] hover:underline"
+                    className="text-[11px] font-bold text-brand-primary hover:underline"
                   >
                     Aplicar
                   </button>
                 </div>
-                <div className="flex items-center justify-between gap-1.5 rounded-xl border border-[#303630]/15 bg-white px-2.5 py-1.5">
-                  <span className="text-[11px] text-[#303630]/70">Desc. Venda R$</span>
+                <div className="flex items-center justify-between gap-1.5 rounded-xl border border-brand-text/15 bg-white px-2.5 py-1.5">
+                  <span className="text-[11px] text-brand-text/70">Desc. Venda R$</span>
                   <input
                     value={saleDiscountStr}
                     onChange={(e) => setSaleDiscountStr(e.target.value)}
-                    className="w-16 text-right text-xs font-semibold tabular-nums outline-none"
+                    className="w-16 text-end text-xs font-semibold tabular-nums outline-none"
                   />
                 </div>
               </div>
 
               {/* Totals summary */}
               <div className="space-y-1 rounded-xl bg-white p-3 text-xs">
-                <div className="flex justify-between text-[#303630]/75">
+                <div className="flex justify-between text-brand-text/75">
                   <span>Subtotal bruto</span>
                   <span className="tabular-nums">{formatBRL(subtotalCents)}</span>
                 </div>
                 {(itemDiscountTotalCents + saleDiscountCents + couponDiscountCents + loyaltyDiscountCents) > 0 && (
-                  <div className="flex justify-between text-[#71865A]">
+                  <div className="flex justify-between text-brand-secondary">
                     <span>Descontos / Fidelidade</span>
                     <span className="tabular-nums">
                       -{formatBRL(itemDiscountTotalCents + saleDiscountCents + couponDiscountCents + loyaltyDiscountCents)}
                     </span>
                   </div>
                 )}
-                <div className="flex items-baseline justify-between border-t border-[#F1F2EF] pt-1.5 text-base font-bold text-[#244B36]">
+                <div className="flex items-baseline justify-between border-t border-brand-muted pt-1.5 text-base font-bold text-brand-primary">
                   <span>TOTAL A PAGAR</span>
                   <span className="text-xl tabular-nums">{formatBRL(totalCents)}</span>
                 </div>
@@ -821,17 +906,19 @@ export function PdvPage() {
               {/* Payment method selector */}
               <div>
                 <div className="mb-1.5 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[#303630]/80">Forma de Pagamento</span>
+                  <span className="text-xs font-semibold text-brand-text/80">Forma de Pagamento</span>
                   <button
                     type="button"
                     onClick={() => {
-                      setSplitMode((s) => !s);
-                      setSplitPayments([
-                        { methodId: paymentMethods[0]?.id ?? 'pix', amountStr: (totalCents / 100).toFixed(2).replace('.', ',') },
-                        { methodId: paymentMethods[1]?.id ?? 'dinheiro', amountStr: '0,00' },
-                      ]);
+                      const nextMode = !splitMode;
+                      setSplitMode(nextMode);
+                      if (nextMode) {
+                        setSplitPayments((prev) =>
+                          buildEqualSplitPayments(totalCents, splitPeopleCount, prev),
+                        );
+                      }
                     }}
-                    className="text-[11px] font-semibold text-[#244B36] hover:underline"
+                    className="text-[11px] font-semibold text-brand-primary hover:underline"
                   >
                     {splitMode ? 'Usar pagamento único' : 'Dividir pagamento'}
                   </button>
@@ -847,8 +934,8 @@ export function PdvPage() {
                           onClick={() => setSelectedMethodId(m.id)}
                           className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
                             selectedMethodId === m.id
-                              ? 'border-[#244B36] bg-[#244B36] text-white'
-                              : 'border-[#303630]/15 bg-white text-[#303630] hover:bg-[#F5F0E6]'
+                              ? 'border-brand-primary bg-brand-primary text-white'
+                              : 'border-brand-text/15 bg-white text-brand-text hover:bg-brand-bg'
                           }`}
                         >
                           {m.name}
@@ -863,9 +950,9 @@ export function PdvPage() {
                             value={cashReceivedStr}
                             onChange={(e) => setCashReceivedStr(e.target.value)}
                             placeholder={(totalCents / 100).toFixed(2).replace('.', ',')}
-                            className="w-24 rounded-lg border border-[#303630]/20 px-2 py-1 text-right font-semibold tabular-nums"
+                            className="w-24 rounded-lg border border-brand-text/20 px-2 py-1 text-end font-semibold tabular-nums"
                           />
-                          <span className="font-semibold text-[#244B36]">
+                          <span className="font-semibold text-brand-primary">
                             Troco: {formatBRL(changeCents)}
                           </span>
                         </div>
@@ -873,39 +960,108 @@ export function PdvPage() {
                     )}
                   </div>
                 ) : (
-                  <div className="space-y-2 rounded-xl bg-white p-2.5">
-                    {splitPayments.map((sp, idx) => (
-                      <div key={idx} className="flex items-center gap-2">
-                        <select
-                          value={sp.methodId}
-                          onChange={(e) =>
-                            setSplitPayments((prev) =>
-                              prev.map((row, rIdx) =>
-                                rIdx === idx ? { ...row, methodId: e.target.value } : row,
-                              ),
-                            )
-                          }
-                          className="flex-1 rounded-lg border border-[#303630]/15 px-2 py-1.5 text-xs"
+                  <div className="space-y-2.5 rounded-xl bg-white p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-muted pb-2.5">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-primary">
+                        <Users className="h-3.5 w-3.5" />
+                        Dividir por pessoas
+                      </span>
+                      <div className="flex items-center rounded-lg border border-brand-text/15 bg-brand-muted/50 p-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setSplitPeopleCount((c) => Math.max(2, c - 1))}
+                          aria-label="Diminuir pessoas"
+                          className="rounded-md p-1 hover:bg-white"
                         >
-                          {paymentMethods.map((m) => (
-                            <option key={m.id} value={m.id}>
-                              {m.name}
-                            </option>
-                          ))}
-                        </select>
+                          <Minus className="h-3 w-3" />
+                        </button>
                         <input
-                          value={sp.amountStr}
+                          type="number"
+                          min={2}
+                          max={20}
+                          value={splitPeopleCount}
                           onChange={(e) =>
-                            setSplitPayments((prev) =>
-                              prev.map((row, rIdx) =>
-                                rIdx === idx ? { ...row, amountStr: e.target.value } : row,
-                              ),
+                            setSplitPeopleCount(
+                              Math.max(2, Math.min(20, Math.floor(Number(e.target.value) || 2))),
                             )
                           }
-                          className="w-24 rounded-lg border border-[#303630]/15 px-2 py-1.5 text-right text-xs tabular-nums"
+                          className="w-9 bg-transparent text-center text-xs font-bold tabular-nums outline-none"
                         />
+                        <button
+                          type="button"
+                          onClick={() => setSplitPeopleCount((c) => Math.min(20, c + 1))}
+                          aria-label="Aumentar pessoas"
+                          className="rounded-md p-1 hover:bg-white"
+                        >
+                          <Plus className="h-3 w-3" />
+                        </button>
                       </div>
-                    ))}
+                    </div>
+
+                    <div className="max-h-48 space-y-2 overflow-y-auto overscroll-contain pe-0.5">
+                      {splitPayments.map((sp, idx) => (
+                        <div key={idx} className="flex items-center gap-2">
+                          <span className="min-w-16 shrink-0 whitespace-nowrap text-[11px] font-medium text-brand-text/70">
+                            Pessoa {idx + 1}
+                          </span>
+                          <select
+                            value={sp.methodId}
+                            onChange={(e) =>
+                              setSplitPayments((prev) =>
+                                prev.map((row, rIdx) =>
+                                  rIdx === idx ? { ...row, methodId: e.target.value } : row,
+                                ),
+                              )
+                            }
+                            className="flex-1 rounded-lg border border-brand-text/15 px-2 py-1.5 text-xs"
+                          >
+                            {paymentMethods.map((m) => (
+                              <option key={m.id} value={m.id}>
+                                {m.name}
+                              </option>
+                            ))}
+                          </select>
+                          <input
+                            value={sp.amountStr}
+                            onChange={(e) => handleSplitAmountChange(idx, e.target.value)}
+                            className={`w-24 rounded-lg border px-2 py-1.5 text-end text-xs font-semibold tabular-nums outline-none transition focus:border-brand-primary ${
+                              sp.locked
+                                ? 'border-brand-primary/45 bg-brand-bg/60 text-brand-primary'
+                                : 'border-brand-text/15 bg-white text-brand-text'
+                            }`}
+                          />
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="flex items-center justify-between border-t border-brand-muted pt-2 text-[11px]">
+                      <span
+                        className={
+                          splitSumCents < totalCents
+                            ? 'font-semibold text-red-700'
+                            : splitSumCents > totalCents
+                              ? 'font-semibold text-amber-700'
+                              : 'font-semibold text-brand-primary'
+                        }
+                      >
+                        Soma: {formatBRL(splitSumCents)}
+                        {splitSumCents < totalCents && ` (faltam ${formatBRL(totalCents - splitSumCents)})`}
+                        {splitSumCents > totalCents && ` (excede ${formatBRL(splitSumCents - totalCents)})`}
+                      </span>
+                      {(splitSumCents !== totalCents || splitPayments.some((sp) => sp.locked)) && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSplitPayments((prev) =>
+                              buildEqualSplitPayments(totalCents, splitPeopleCount, prev),
+                            )
+                          }
+                          className="font-semibold text-brand-primary hover:underline"
+                        >
+                          Dividir igual
+                        </button>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>
@@ -914,7 +1070,7 @@ export function PdvPage() {
                 type="button"
                 disabled={submittingSale || cart.length === 0}
                 onClick={handleFinalizeSale}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#244B36] py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#1c3b2a] disabled:opacity-50"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-primary py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-brand-primary-hover disabled:opacity-50"
               >
                 <CheckCircle2 className="h-4 w-4" />
                 {submittingSale ? 'Processando Venda...' : `Finalizar Venda (${formatBRL(totalCents)})`}
@@ -925,33 +1081,33 @@ export function PdvPage() {
       )}
 
       {tab === 'historico' && (
-        <div className="overflow-hidden rounded-2xl border border-[#303630]/8 bg-white shadow-xs">
+        <div className="surface-card overflow-hidden rounded-2xl bg-white">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-[#F1F2EF]/60 text-xs font-semibold uppercase text-[#303630]/70">
+            <table className="w-full text-start text-sm">
+              <thead className="bg-brand-muted/60 text-xs font-semibold uppercase text-brand-text/70">
                 <tr>
                   <th className="px-4 py-3.5">Nº Venda</th>
                   <th className="px-4 py-3.5">Data / Hora</th>
                   <th className="px-4 py-3.5">Cliente</th>
                   <th className="px-4 py-3.5">Operador</th>
                   <th className="px-4 py-3.5">Pagamento</th>
-                  <th className="px-4 py-3.5 text-right">Total</th>
+                  <th className="px-4 py-3.5 text-end">Total</th>
                   <th className="px-4 py-3.5">Status</th>
-                  <th className="px-4 py-3.5 text-right">Ações</th>
+                  <th className="px-4 py-3.5 text-end">Ações</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F1F2EF]">
+              <tbody className="divide-y divide-brand-muted">
                 {sales.map((s) => (
-                  <tr key={s.id} className="hover:bg-[#F5F0E6]/40">
-                    <td className="px-4 py-3 font-mono text-xs font-semibold text-[#244B36]">
+                  <tr key={s.id} className="hover:bg-brand-bg/40">
+                    <td className="px-4 py-3 font-mono text-xs font-semibold text-brand-primary">
                       {s.saleNumber}
-                      {s.isDemo && <Badge tone="warning" className="ml-1.5">Demo</Badge>}
+                      {s.isDemo && <Badge tone="warning" className="ms-1.5">Demo</Badge>}
                     </td>
                     <td className="px-4 py-3 text-xs tabular-nums">{formatDateTimeBR(s.createdAt)}</td>
                     <td className="px-4 py-3 text-xs font-medium">{s.customerName || 'Consumidor Final'}</td>
-                    <td className="px-4 py-3 text-xs text-[#303630]/75">{s.userName}</td>
+                    <td className="px-4 py-3 text-xs text-brand-text/75">{s.userName}</td>
                     <td className="px-4 py-3 text-xs">{s.paymentMethod}</td>
-                    <td className="px-4 py-3 text-right font-bold tabular-nums text-[#244B36]">
+                    <td className="px-4 py-3 text-end font-bold tabular-nums text-brand-primary">
                       {formatBRL(s.totalCents)}
                     </td>
                     <td className="px-4 py-3">
@@ -959,13 +1115,13 @@ export function PdvPage() {
                         {s.status}
                       </Badge>
                     </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="inline-flex items-center gap-1">
+                    <td className="px-4 py-3 text-end">
+                      <div className="inline-flex items-center gap-2">
                         <button
                           type="button"
                           onClick={() => void handleOpenSaleReceipt(s.id)}
                           title="Ver comprovante"
-                          className="rounded-lg p-1.5 text-[#303630]/70 hover:bg-[#F1F2EF] hover:text-[#244B36]"
+                          className="rounded-lg p-2 text-brand-text/70 hover:bg-brand-muted hover:text-brand-primary"
                         >
                           <Receipt className="h-4 w-4" />
                         </button>
@@ -974,7 +1130,7 @@ export function PdvPage() {
                             type="button"
                             onClick={() => setCancelTarget(s)}
                             title="Cancelar venda"
-                            className="rounded-lg p-1.5 text-[#303630]/70 hover:bg-red-50 hover:text-red-700"
+                            className="rounded-lg p-2 text-brand-text/70 hover:bg-red-50 hover:text-red-700"
                           >
                             <XCircle className="h-4 w-4" />
                           </button>
@@ -990,41 +1146,41 @@ export function PdvPage() {
       )}
 
       {tab === 'sessoes' && (
-        <div className="overflow-hidden rounded-2xl border border-[#303630]/8 bg-white shadow-xs">
+        <div className="surface-card overflow-hidden rounded-2xl bg-white">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-[#F1F2EF]/60 text-xs font-semibold uppercase text-[#303630]/70">
+            <table className="w-full text-start text-sm">
+              <thead className="bg-brand-muted/60 text-xs font-semibold uppercase text-brand-text/70">
                 <tr>
                   <th className="px-4 py-3.5">Abertura</th>
                   <th className="px-4 py-3.5">Fechamento</th>
                   <th className="px-4 py-3.5">Operador</th>
-                  <th className="px-4 py-3.5 text-right">Saldo Inicial</th>
-                  <th className="px-4 py-3.5 text-right">Esperado Espécie</th>
-                  <th className="px-4 py-3.5 text-right">Conferido</th>
-                  <th className="px-4 py-3.5 text-right">Diferença</th>
+                  <th className="px-4 py-3.5 text-end">Saldo Inicial</th>
+                  <th className="px-4 py-3.5 text-end">Esperado Espécie</th>
+                  <th className="px-4 py-3.5 text-end">Conferido</th>
+                  <th className="px-4 py-3.5 text-end">Diferença</th>
                   <th className="px-4 py-3.5">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F1F2EF]">
+              <tbody className="divide-y divide-brand-muted">
                 {registerHistory.map((r) => (
-                  <tr key={r.id} className="hover:bg-[#F5F0E6]/40">
+                  <tr key={r.id} className="hover:bg-brand-bg/40">
                     <td className="px-4 py-3 text-xs tabular-nums">{formatDateTimeBR(r.openedAt)}</td>
                     <td className="px-4 py-3 text-xs tabular-nums">
                       {r.closedAt ? formatDateTimeBR(r.closedAt) : 'Em aberto'}
                     </td>
                     <td className="px-4 py-3 text-xs font-medium">{r.openedByName}</td>
-                    <td className="px-4 py-3 text-right text-xs tabular-nums">
+                    <td className="px-4 py-3 text-end text-xs tabular-nums">
                       {formatBRL(r.openingBalanceCents)}
                     </td>
-                    <td className="px-4 py-3 text-right text-xs tabular-nums">
+                    <td className="px-4 py-3 text-end text-xs tabular-nums">
                       {formatBRL(r.expectedCashCents)}
                     </td>
-                    <td className="px-4 py-3 text-right text-xs tabular-nums">
+                    <td className="px-4 py-3 text-end text-xs tabular-nums">
                       {r.countedCashCents !== null ? formatBRL(r.countedCashCents) : '—'}
                     </td>
-                    <td className="px-4 py-3 text-right text-xs font-bold tabular-nums">
+                    <td className="px-4 py-3 text-end text-xs font-bold tabular-nums">
                       {r.differenceCents !== null ? (
-                        <span className={r.differenceCents < 0 ? 'text-red-700' : 'text-[#244B36]'}>
+                        <span className={r.differenceCents < 0 ? 'text-red-700' : 'text-brand-primary'}>
                           {formatBRL(r.differenceCents)}
                         </span>
                       ) : (
@@ -1056,7 +1212,7 @@ export function PdvPage() {
               required
               value={qcName}
               onChange={(e) => setQcName(e.target.value)}
-              className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm"
             />
           </div>
           <div>
@@ -1064,7 +1220,7 @@ export function PdvPage() {
             <input
               value={qcPhone}
               onChange={(e) => setQcPhone(e.target.value)}
-              className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm"
             />
           </div>
           <div>
@@ -1072,20 +1228,20 @@ export function PdvPage() {
             <input
               value={qcCpf}
               onChange={(e) => setQcCpf(e.target.value)}
-              className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm"
             />
           </div>
           <div className="flex justify-end gap-2">
             <button
               type="button"
               onClick={() => setQuickCustOpen(false)}
-              className="rounded-xl border border-[#303630]/15 px-4 py-2 text-sm"
+              className="rounded-xl border border-brand-text/15 px-4 py-2 text-sm"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-[#244B36] px-4 py-2 text-sm font-semibold text-white"
+              className="rounded-xl bg-brand-primary px-4 py-2 text-sm font-semibold text-white"
             >
               Cadastrar
             </button>
@@ -1104,7 +1260,7 @@ export function PdvPage() {
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#303630]/15 bg-white px-4 py-2 text-xs font-semibold hover:bg-[#F1F2EF]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-brand-text/15 bg-white px-4 py-2 text-xs font-semibold hover:bg-brand-muted"
             >
               <Printer className="h-4 w-4" />
               Imprimir
@@ -1112,7 +1268,7 @@ export function PdvPage() {
             <button
               type="button"
               onClick={() => setReceiptSale(null)}
-              className="rounded-xl bg-[#244B36] px-4 py-2 text-xs font-semibold text-white"
+              className="rounded-xl bg-brand-primary px-4 py-2 text-xs font-semibold text-white"
             >
               Fechar
             </button>
@@ -1121,9 +1277,16 @@ export function PdvPage() {
       >
         {receiptSale && (
           <div className="space-y-3 text-xs">
-            <div className="border-b border-dashed border-[#303630]/25 pb-3 text-center">
-              <p className="font-display text-xl font-bold text-[#244B36]">Empório Muniz</p>
-              <p className="text-[#303630]/65">Comprovante Não Fiscal • {formatDateTimeBR(receiptSale.createdAt)}</p>
+            <div className="border-b border-dashed border-brand-text/25 pb-3 text-center">
+              {branding.logoUrl && (
+                <img
+                  src={branding.logoUrl}
+                  alt={branding.appName}
+                  className="mx-auto mb-1.5 h-10 w-auto object-contain"
+                />
+              )}
+              <p className="font-display text-xl font-bold text-brand-primary">{branding.appName}</p>
+              <p className="text-brand-text/65">Comprovante Não Fiscal • {formatDateTimeBR(receiptSale.createdAt)}</p>
               <p className="mt-1 font-mono font-semibold">{receiptSale.saleNumber}</p>
             </div>
             <div className="space-y-1">
@@ -1134,12 +1297,12 @@ export function PdvPage() {
                 <strong>Operador:</strong> {receiptSale.userName}
               </p>
             </div>
-            <div className="border-y border-dashed border-[#303630]/25 py-2">
+            <div className="border-y border-dashed border-brand-text/25 py-2">
               {receiptSale.items?.map((item) => (
                 <div key={item.id} className="flex justify-between py-1">
                   <div>
                     <p className="font-medium">{item.productName}</p>
-                    <p className="text-[11px] text-[#303630]/60">
+                    <p className="text-[11px] text-brand-text/60">
                       {formatQty(item.qty)} {item.unit} × {formatBRL(item.unitPriceCents)}
                     </p>
                   </div>
@@ -1153,19 +1316,19 @@ export function PdvPage() {
                 <span className="tabular-nums">{formatBRL(receiptSale.subtotalCents)}</span>
               </div>
               {receiptSale.totalCents < receiptSale.subtotalCents && (
-                <div className="flex justify-between text-[#71865A]">
+                <div className="flex justify-between text-brand-secondary">
                   <span>Descontos</span>
                   <span className="tabular-nums">
                     -{formatBRL(receiptSale.subtotalCents - receiptSale.totalCents)}
                   </span>
                 </div>
               )}
-              <div className="flex justify-between text-sm font-bold text-[#244B36]">
+              <div className="flex justify-between text-sm font-bold text-brand-primary">
                 <span>TOTAL</span>
                 <span className="tabular-nums">{formatBRL(receiptSale.totalCents)}</span>
               </div>
               {receiptSale.payments?.map((p) => (
-                <div key={p.id} className="flex justify-between text-[11px] text-[#303630]/75">
+                <div key={p.id} className="flex justify-between text-[11px] text-brand-text/75">
                   <span>{p.methodName}</span>
                   <span className="tabular-nums">
                     {formatBRL(p.receivedCents)}
@@ -1175,7 +1338,7 @@ export function PdvPage() {
               ))}
             </div>
             {receiptSale.loyaltyPointsEarned > 0 && (
-              <div className="rounded-lg bg-[#F5F0E6] px-3 py-2 text-center font-medium text-[#244B36]">
+              <div className="rounded-lg bg-brand-bg px-3 py-2 text-center font-medium text-brand-primary">
                 +{receiptSale.loyaltyPointsEarned} pontos acumulados no Programa de Fidelidade!
               </div>
             )}
@@ -1200,7 +1363,7 @@ export function PdvPage() {
               rows={2}
               value={cancelReason}
               onChange={(e) => setCancelReason(e.target.value)}
-              className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm"
             />
           </div>
           {!canCancelDirect && (
@@ -1230,7 +1393,7 @@ export function PdvPage() {
             <button
               type="button"
               onClick={() => setCancelTarget(null)}
-              className="rounded-xl border border-[#303630]/15 px-4 py-2 text-sm"
+              className="rounded-xl border border-brand-text/15 px-4 py-2 text-sm"
             >
               Voltar
             </button>
@@ -1259,20 +1422,20 @@ export function PdvPage() {
               required
               value={openingBalanceStr}
               onChange={(e) => setOpeningBalanceStr(e.target.value)}
-              className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm tabular-nums"
+              className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm tabular-nums"
             />
           </div>
           <div className="flex justify-end gap-2">
             <button
               type="button"
               onClick={() => setOpenRegModal(false)}
-              className="rounded-xl border border-[#303630]/15 px-4 py-2 text-sm"
+              className="rounded-xl border border-brand-text/15 px-4 py-2 text-sm"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-[#244B36] px-4 py-2 text-sm font-semibold text-white"
+              className="rounded-xl bg-brand-primary px-4 py-2 text-sm font-semibold text-white"
             >
               Abrir Caixa
             </button>
@@ -1289,7 +1452,7 @@ export function PdvPage() {
       >
         {currentRegister && (
           <form onSubmit={handleCloseRegister} className="space-y-4">
-            <div className="space-y-1.5 rounded-xl bg-[#F5F0E6] p-3.5 text-xs">
+            <div className="space-y-1.5 rounded-xl bg-brand-bg p-3.5 text-xs">
               <div className="flex justify-between">
                 <span>Saldo Inicial:</span>
                 <strong className="tabular-nums">{formatBRL(currentRegister.openingBalanceCents)}</strong>
@@ -1301,12 +1464,12 @@ export function PdvPage() {
                 </strong>
               </div>
               {currentRegister.summary?.byMethod.map((m) => (
-                <div key={m.methodName} className="flex justify-between pl-2 text-[#303630]/75">
+                <div key={m.methodName} className="flex justify-between ps-2 text-brand-text/75">
                   <span>• {m.methodName}</span>
                   <span className="tabular-nums">{formatBRL(m.totalCents)}</span>
                 </div>
               ))}
-              <div className="flex justify-between border-t border-[#303630]/15 pt-1.5 text-sm font-bold text-[#244B36]">
+              <div className="flex justify-between border-t border-brand-text/15 pt-1.5 text-sm font-bold text-brand-primary">
                 <span>Esperado em Dinheiro:</span>
                 <span className="tabular-nums">{formatBRL(currentRegister.expectedCashCents)}</span>
               </div>
@@ -1318,7 +1481,7 @@ export function PdvPage() {
                 required
                 value={countedCashStr}
                 onChange={(e) => setCountedCashStr(e.target.value)}
-                className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm tabular-nums"
+                className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm tabular-nums"
               />
             </div>
             <div>
@@ -1326,20 +1489,20 @@ export function PdvPage() {
               <input
                 value={closeRegNotes}
                 onChange={(e) => setCloseRegNotes(e.target.value)}
-                className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm"
               />
             </div>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setCloseRegModal(false)}
-                className="rounded-xl border border-[#303630]/15 px-4 py-2 text-sm"
+                className="rounded-xl border border-brand-text/15 px-4 py-2 text-sm"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
-                className="rounded-xl bg-[#244B36] px-4 py-2 text-sm font-semibold text-white"
+                className="rounded-xl bg-brand-primary px-4 py-2 text-sm font-semibold text-white"
               >
                 Encerrar Caixa
               </button>

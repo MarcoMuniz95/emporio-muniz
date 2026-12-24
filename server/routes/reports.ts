@@ -11,6 +11,7 @@ import {
 } from '../../shared/formatters.js';
 import { getDb } from '../db/connection.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
+import { getBrandingConfig } from './settings.js';
 import { HttpError } from '../utils/http.js';
 
 export const reportsRouter = Router();
@@ -622,22 +623,33 @@ reportsRouter.get('/:type/excel', requirePermission('reports.export'), async (re
     supplierId: req.query.supplierId ? Number(req.query.supplierId) : null,
   });
 
+  const branding = getBrandingConfig();
+  const primaryArgb = `FF${branding.primaryColor.replace('#', '').toUpperCase()}`;
+  const textArgb = `FF${branding.textColor.replace('#', '').toUpperCase()}`;
+  const brandSlug =
+    branding.appName
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'sistema';
+
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'Empório Muniz ERP/CRM';
+  workbook.creator = `${branding.appName} ERP/CRM`;
   workbook.created = new Date();
   const sheet = workbook.addWorksheet(report.title.slice(0, 31));
 
-  sheet.addRow([`Empório Muniz — ${report.title}`]);
+  sheet.addRow([`${branding.appName} — ${report.title}`]);
   sheet.addRow([report.subtitle]);
   sheet.addRow([]);
 
-  sheet.getRow(1).font = { bold: true, size: 14, color: { argb: 'FF244B36' } };
-  sheet.getRow(2).font = { italic: true, size: 10, color: { argb: 'FF303630' } };
+  sheet.getRow(1).font = { bold: true, size: 14, color: { argb: primaryArgb } };
+  sheet.getRow(2).font = { italic: true, size: 10, color: { argb: textArgb } };
 
   const headerRow = sheet.addRow(report.columns.map((c) => c.label));
   headerRow.eachCell((cell) => {
     cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF244B36' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: primaryArgb } };
     cell.alignment = { vertical: 'middle', horizontal: 'left' };
   });
 
@@ -661,7 +673,7 @@ reportsRouter.get('/:type/excel', requirePermission('reports.export'), async (re
   );
   res.setHeader(
     'Content-Disposition',
-    `attachment; filename="emporio-muniz-${report.type}-${today}.xlsx"`,
+    `attachment; filename="${brandSlug}-${report.type}-${today}.xlsx"`,
   );
 
   await workbook.xlsx.write(res);

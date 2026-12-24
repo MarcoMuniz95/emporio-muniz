@@ -276,7 +276,7 @@ export function StockPage() {
         subtitle="Entradas, saídas, ajustes manuais, alertas de reposição, perdas e inventário físico."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex rounded-xl border border-[#303630]/10 bg-white p-1">
+            <div className="surface-card flex flex-wrap gap-1 rounded-xl bg-white p-1">
               {[
                 { id: 'visao', label: `Reposição (${alerts.length})` },
                 { id: 'movimentos', label: 'Movimentações' },
@@ -287,7 +287,7 @@ export function StockPage() {
                   type="button"
                   onClick={() => setTab(t.id as typeof tab)}
                   className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                    tab === t.id ? 'bg-[#244B36] text-white' : 'text-[#303630]/75 hover:bg-[#F1F2EF]'
+                    tab === t.id ? 'bg-brand-primary text-white' : 'text-brand-text/75 hover:bg-brand-muted'
                   }`}
                 >
                   {t.label}
@@ -300,7 +300,7 @@ export function StockPage() {
                 <button
                   type="button"
                   onClick={() => openMovement('ENTRADA')}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#244B36] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1c3b2a]"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-brand-primary ps-3 pe-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover"
                 >
                   <ArrowUpCircle className="h-4 w-4" />
                   Entrada
@@ -308,7 +308,7 @@ export function StockPage() {
                 <button
                   type="button"
                   onClick={() => openMovement('SAIDA')}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#303630]/15 bg-white px-3.5 py-2 text-xs font-semibold text-[#303630] hover:bg-[#F1F2EF]"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-brand-text/15 bg-white ps-3 pe-3.5 py-2 text-xs font-semibold text-brand-text hover:bg-brand-muted"
                 >
                   <ArrowDownCircle className="h-4 w-4" />
                   Saída
@@ -316,7 +316,7 @@ export function StockPage() {
                 <button
                   type="button"
                   onClick={() => openMovement('AJUSTE')}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#303630]/15 bg-white px-3.5 py-2 text-xs font-semibold text-[#303630] hover:bg-[#F1F2EF]"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-brand-text/15 bg-white ps-3 pe-3.5 py-2 text-xs font-semibold text-brand-text hover:bg-brand-muted"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                   Ajuste
@@ -324,7 +324,7 @@ export function StockPage() {
                 <button
                   type="button"
                   onClick={() => openMovement('PERDA')}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-800 hover:bg-red-100"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 ps-3 pe-3.5 py-2 text-xs font-semibold text-red-800 hover:bg-red-100"
                 >
                   <AlertTriangle className="h-3.5 w-3.5" />
                   Perda
@@ -338,11 +338,11 @@ export function StockPage() {
       {tab === 'visao' && (
         <div className="space-y-6">
           {/* Alertas de Reposição */}
-          <div className="overflow-hidden rounded-2xl border border-[#303630]/8 bg-white shadow-xs">
-            <div className="flex items-center justify-between border-b border-[#F1F2EF] px-5 py-4">
+          <div className="surface-card overflow-hidden rounded-2xl bg-white">
+            <div className="flex items-center justify-between border-b border-brand-muted px-5 py-4">
               <div>
-                <h2 className="text-base font-semibold text-[#303630]">Alertas de Reposição (Estoque Mínimo)</h2>
-                <p className="text-xs text-[#303630]/60">
+                <h2 className="text-base font-semibold text-brand-text">Alertas de Reposição (Estoque Mínimo)</h2>
+                <p className="text-xs text-brand-text/60">
                   Produtos com saldo igual ou abaixo do mínimo configurado
                 </p>
               </div>
@@ -351,52 +351,52 @@ export function StockPage() {
               </Badge>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-[#F1F2EF]/60 text-xs font-semibold uppercase text-[#303630]/70">
+              <table className="w-full text-start text-sm">
+                <thead className="bg-brand-muted/60 text-xs font-semibold uppercase text-brand-text/70">
                   <tr>
                     <th className="px-4 py-3">Produto</th>
                     <th className="px-4 py-3">Categoria / Fornecedor</th>
-                    <th className="px-4 py-3 text-right">Saldo Atual</th>
-                    <th className="px-4 py-3 text-right">Mín / Máx</th>
-                    <th className="px-4 py-3 text-right">Sugestão Compra</th>
-                    {canManage && <th className="px-4 py-3 text-right">Ação</th>}
+                    <th className="px-4 py-3 text-end">Saldo Atual</th>
+                    <th className="px-4 py-3 text-end">Mín / Máx</th>
+                    <th className="px-4 py-3 text-end">Sugestão Compra</th>
+                    {canManage && <th className="px-4 py-3 text-end">Ação</th>}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F1F2EF]">
+                <tbody className="divide-y divide-brand-muted">
                   {alerts.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="px-4 py-8 text-center text-sm text-[#303630]/60">
+                      <td colSpan={6} className="px-4 py-8 text-center text-sm text-brand-text/60">
                         Nenhum produto abaixo do estoque mínimo.
                       </td>
                     </tr>
                   ) : (
                     alerts.map((a) => (
-                      <tr key={a.id} className="hover:bg-[#F5F0E6]/40">
+                      <tr key={a.id} className="hover:bg-brand-bg/40">
                         <td className="px-4 py-3">
-                          <p className="font-semibold text-[#303630]">{a.name}</p>
-                          <p className="text-xs text-[#303630]/60">{a.internalCode}</p>
+                          <p className="font-semibold text-brand-text">{a.name}</p>
+                          <p className="text-xs text-brand-text/60">{a.internalCode}</p>
                         </td>
-                        <td className="px-4 py-3 text-xs text-[#303630]/75">
+                        <td className="px-4 py-3 text-xs text-brand-text/75">
                           <p>{a.categoryName}</p>
-                          <p className="text-[#303630]/55">{a.supplierName || 'Sem fornecedor'}</p>
+                          <p className="text-brand-text/55">{a.supplierName || 'Sem fornecedor'}</p>
                         </td>
-                        <td className="px-4 py-3 text-right">
+                        <td className="px-4 py-3 text-end">
                           <Badge tone={a.stockQty === 0 ? 'danger' : 'warning'}>
                             {formatQty(a.stockQty)} {a.unit}
                           </Badge>
                         </td>
-                        <td className="px-4 py-3 text-right text-xs tabular-nums text-[#303630]/75">
+                        <td className="px-4 py-3 text-end text-xs tabular-nums text-brand-text/75">
                           {formatQty(a.minStock)} / {formatQty(a.maxStock)} {a.unit}
                         </td>
-                        <td className="px-4 py-3 text-right text-xs font-semibold tabular-nums text-[#244B36]">
+                        <td className="px-4 py-3 text-end text-xs font-semibold tabular-nums text-brand-primary">
                           +{formatQty(a.suggestedOrderQty)} {a.unit} ({formatBRL(Math.round(a.suggestedOrderQty * a.costCents))})
                         </td>
                         {canManage && (
-                          <td className="px-4 py-3 text-right">
+                          <td className="px-4 py-3 text-end">
                             <button
                               type="button"
                               onClick={() => openMovement('ENTRADA', a.id)}
-                              className="rounded-lg bg-[#244B36]/10 px-3 py-1.5 text-xs font-semibold text-[#244B36] hover:bg-[#244B36] hover:text-white"
+                              className="rounded-lg bg-brand-primary/10 px-3 py-1.5 text-xs font-semibold text-brand-primary hover:bg-brand-primary hover:text-white"
                             >
                               Registrar Entrada
                             </button>
@@ -411,40 +411,40 @@ export function StockPage() {
           </div>
 
           {/* Full Stock Position */}
-          <div className="overflow-hidden rounded-2xl border border-[#303630]/8 bg-white shadow-xs">
-            <div className="border-b border-[#F1F2EF] px-5 py-4">
-              <h2 className="text-base font-semibold text-[#303630]">Posição Atual de Estoque</h2>
+          <div className="surface-card overflow-hidden rounded-2xl bg-white">
+            <div className="border-b border-brand-muted px-5 py-4">
+              <h2 className="text-base font-semibold text-brand-text">Posição Atual de Estoque</h2>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-[#F1F2EF]/60 text-xs font-semibold uppercase text-[#303630]/70">
+              <table className="w-full text-start text-sm">
+                <thead className="bg-brand-muted/60 text-xs font-semibold uppercase text-brand-text/70">
                   <tr>
                     <th className="px-4 py-3">Produto</th>
                     <th className="px-4 py-3">Categoria</th>
-                    <th className="px-4 py-3 text-right">Saldo</th>
-                    <th className="px-4 py-3 text-right">Mínimo</th>
-                    <th className="px-4 py-3 text-right">Máximo</th>
-                    <th className="px-4 py-3 text-right">Valor em Custo</th>
+                    <th className="px-4 py-3 text-end">Saldo</th>
+                    <th className="px-4 py-3 text-end">Mínimo</th>
+                    <th className="px-4 py-3 text-end">Máximo</th>
+                    <th className="px-4 py-3 text-end">Valor em Custo</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F1F2EF]">
+                <tbody className="divide-y divide-brand-muted">
                   {products.map((p) => (
-                    <tr key={p.id} className="hover:bg-[#F5F0E6]/40">
+                    <tr key={p.id} className="hover:bg-brand-bg/40">
                       <td className="px-4 py-2.5">
-                        <p className="font-medium text-[#303630]">{p.name}</p>
-                        <p className="text-xs text-[#303630]/55">{p.internalCode}</p>
+                        <p className="font-medium text-brand-text">{p.name}</p>
+                        <p className="text-xs text-brand-text/55">{p.internalCode}</p>
                       </td>
                       <td className="px-4 py-2.5 text-xs">{p.categoryName}</td>
-                      <td className="px-4 py-2.5 text-right font-semibold tabular-nums">
+                      <td className="px-4 py-2.5 text-end font-semibold tabular-nums">
                         {formatQty(p.stockQty)} {p.unit}
                       </td>
-                      <td className="px-4 py-2.5 text-right text-xs tabular-nums text-[#303630]/65">
+                      <td className="px-4 py-2.5 text-end text-xs tabular-nums text-brand-text/65">
                         {formatQty(p.minStock)}
                       </td>
-                      <td className="px-4 py-2.5 text-right text-xs tabular-nums text-[#303630]/65">
+                      <td className="px-4 py-2.5 text-end text-xs tabular-nums text-brand-text/65">
                         {formatQty(p.maxStock)}
                       </td>
-                      <td className="px-4 py-2.5 text-right text-xs font-medium tabular-nums">
+                      <td className="px-4 py-2.5 text-end text-xs font-medium tabular-nums">
                         {formatBRL(Math.round(p.stockQty * p.costCents))}
                       </td>
                     </tr>
@@ -458,11 +458,11 @@ export function StockPage() {
 
       {tab === 'movimentos' && (
         <div className="space-y-4">
-          <div className="grid gap-3 rounded-2xl border border-[#303630]/8 bg-white p-4 shadow-xs sm:grid-cols-2">
+          <div className="surface-card grid gap-3 rounded-2xl bg-white p-4 sm:grid-cols-2">
             <select
               value={filterProductId}
               onChange={(e) => setFilterProductId(e.target.value)}
-              className="rounded-xl border border-[#303630]/15 bg-white px-3 py-2 text-sm outline-none focus:border-[#244B36]"
+              className="rounded-xl border border-brand-text/15 bg-white px-3 py-2 text-sm outline-none focus:border-brand-primary"
             >
               <option value="">Todos os produtos</option>
               {products.map((p) => (
@@ -474,7 +474,7 @@ export function StockPage() {
             <select
               value={filterType}
               onChange={(e) => setFilterType(e.target.value)}
-              className="rounded-xl border border-[#303630]/15 bg-white px-3 py-2 text-sm outline-none focus:border-[#244B36]"
+              className="rounded-xl border border-brand-text/15 bg-white px-3 py-2 text-sm outline-none focus:border-brand-primary"
             >
               <option value="">Todos os tipos de movimentação</option>
               {Object.entries(STOCK_MOVEMENT_LABELS).map(([k, label]) => (
@@ -485,21 +485,21 @@ export function StockPage() {
             </select>
           </div>
 
-          <div className="overflow-hidden rounded-2xl border border-[#303630]/8 bg-white shadow-xs">
+          <div className="surface-card overflow-hidden rounded-2xl bg-white">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-[#F1F2EF]/60 text-xs font-semibold uppercase text-[#303630]/70">
+              <table className="w-full text-start text-sm">
+                <thead className="bg-brand-muted/60 text-xs font-semibold uppercase text-brand-text/70">
                   <tr>
                     <th className="px-4 py-3">Data / Hora</th>
                     <th className="px-4 py-3">Produto</th>
                     <th className="px-4 py-3">Tipo</th>
-                    <th className="px-4 py-3 text-right">Qtd.</th>
-                    <th className="px-4 py-3 text-right">Saldo (Antes → Depois)</th>
+                    <th className="px-4 py-3 text-end">Qtd.</th>
+                    <th className="px-4 py-3 text-end">Saldo (Antes → Depois)</th>
                     <th className="px-4 py-3">Motivo</th>
                     <th className="px-4 py-3">Responsável</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F1F2EF]">
+                <tbody className="divide-y divide-brand-muted">
                   {loading ? (
                     <tr>
                       <td colSpan={7} className="px-4 py-8 text-center text-xs">
@@ -508,20 +508,20 @@ export function StockPage() {
                     </tr>
                   ) : movements.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="px-4 py-8 text-center text-xs text-[#303630]/60">
+                      <td colSpan={7} className="px-4 py-8 text-center text-xs text-brand-text/60">
                         Nenhuma movimentação encontrada.
                       </td>
                     </tr>
                   ) : (
                     movements.map((m) => (
-                      <tr key={m.id} className="hover:bg-[#F5F0E6]/40">
-                        <td className="px-4 py-3 text-xs tabular-nums text-[#303630]/75">
+                      <tr key={m.id} className="hover:bg-brand-bg/40">
+                        <td className="px-4 py-3 text-xs tabular-nums text-brand-text/75">
                           {formatDateTimeBR(m.createdAt)}
                         </td>
                         <td className="px-4 py-3">
-                          <p className="font-medium text-[#303630]">{m.productName}</p>
+                          <p className="font-medium text-brand-text">{m.productName}</p>
                           {m.batchCode && (
-                            <p className="text-[11px] text-[#71865A]">Lote: {m.batchCode}</p>
+                            <p className="text-[11px] text-brand-secondary">Lote: {m.batchCode}</p>
                           )}
                         </td>
                         <td className="px-4 py-3">
@@ -538,18 +538,18 @@ export function StockPage() {
                           </Badge>
                         </td>
                         <td
-                          className={`px-4 py-3 text-right font-semibold tabular-nums ${
-                            m.qtyDelta >= 0 ? 'text-[#244B36]' : 'text-red-700'
+                          className={`px-4 py-3 text-end font-semibold tabular-nums ${
+                            m.qtyDelta >= 0 ? 'text-brand-primary' : 'text-red-700'
                           }`}
                         >
                           {m.qtyDelta >= 0 ? '+' : ''}
                           {formatQty(m.qtyDelta)} {m.productUnit}
                         </td>
-                        <td className="px-4 py-3 text-right text-xs tabular-nums text-[#303630]/75">
+                        <td className="px-4 py-3 text-end text-xs tabular-nums text-brand-text/75">
                           {formatQty(m.qtyBefore)} → <strong>{formatQty(m.qtyAfter)}</strong>
                         </td>
-                        <td className="px-4 py-3 text-xs text-[#303630]/80">{m.reason}</td>
-                        <td className="px-4 py-3 text-xs text-[#303630]/75">{m.userName}</td>
+                        <td className="px-4 py-3 text-xs text-brand-text/80">{m.reason}</td>
+                        <td className="px-4 py-3 text-xs text-brand-text/75">{m.userName}</td>
                       </tr>
                     ))
                   )}
@@ -562,14 +562,14 @@ export function StockPage() {
 
       {tab === 'inventario' && (
         <div className="grid gap-6 lg:grid-cols-3">
-          <div className="rounded-2xl border border-[#303630]/8 bg-white p-5 shadow-xs">
+          <div className="surface-card rounded-2xl bg-white p-5">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-base font-semibold text-[#303630]">Sessões de Inventário</h2>
+              <h2 className="text-base font-semibold text-brand-text">Sessões de Inventário</h2>
               {canManage && (
                 <button
                   type="button"
                   onClick={() => setNewInvModalOpen(true)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#244B36] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1c3b2a]"
+                  className="inline-flex items-center gap-1 rounded-lg bg-brand-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-primary-hover"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   Novo
@@ -577,7 +577,7 @@ export function StockPage() {
               )}
             </div>
             {inventories.length === 0 ? (
-              <p className="text-xs text-[#303630]/60">Nenhum inventário realizado ainda.</p>
+              <p className="text-xs text-brand-text/60">Nenhum inventário realizado ainda.</p>
             ) : (
               <div className="space-y-2.5">
                 {inventories.map((inv) => (
@@ -585,19 +585,19 @@ export function StockPage() {
                     key={inv.id}
                     type="button"
                     onClick={() => void openInventoryDetail(inv.id)}
-                    className={`w-full rounded-xl border p-3 text-left transition ${
+                    className={`w-full rounded-xl border p-3 text-start transition ${
                       activeInventory?.id === inv.id
-                        ? 'border-[#244B36] bg-[#F5F0E6]'
-                        : 'border-[#F1F2EF] hover:bg-[#F1F2EF]/60'
+                        ? 'border-brand-primary bg-brand-bg'
+                        : 'border-brand-muted hover:bg-brand-muted/60'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <p className="font-semibold text-sm text-[#303630]">{inv.title}</p>
+                      <p className="font-semibold text-sm text-brand-text">{inv.title}</p>
                       <Badge tone={inv.status === 'FINALIZADO' ? 'forest' : 'warning'}>
                         {inv.status}
                       </Badge>
                     </div>
-                    <p className="mt-1 text-xs text-[#303630]/65">
+                    <p className="mt-1 text-xs text-brand-text/65">
                       {inv.itemsCount} item(ns) • {formatDateTimeBR(inv.createdAt)}
                     </p>
                   </button>
@@ -606,18 +606,18 @@ export function StockPage() {
             )}
           </div>
 
-          <div className="rounded-2xl border border-[#303630]/8 bg-white p-5 shadow-xs lg:col-span-2">
+          <div className="surface-card rounded-2xl bg-white p-5 lg:col-span-2">
             {!activeInventory ? (
-              <div className="flex h-64 flex-col items-center justify-center text-center text-sm text-[#303630]/60">
-                <ClipboardList className="mb-2 h-8 w-8 text-[#71865A]" />
+              <div className="flex h-64 flex-col items-center justify-center text-center text-sm text-brand-text/60">
+                <ClipboardList className="mb-2 h-8 w-8 text-brand-secondary" />
                 Selecione uma sessão de inventário ou clique em "Novo" para iniciar uma contagem física.
               </div>
             ) : (
               <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F1F2EF] pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-brand-muted pb-3">
                   <div>
-                    <h3 className="text-base font-semibold text-[#303630]">{activeInventory.title}</h3>
-                    <p className="text-xs text-[#303630]/60">
+                    <h3 className="text-base font-semibold text-brand-text">{activeInventory.title}</h3>
+                    <p className="text-xs text-brand-text/60">
                       Criado por {activeInventory.createdByName} em {formatDateTimeBR(activeInventory.createdAt)}
                     </p>
                   </div>
@@ -627,7 +627,7 @@ export function StockPage() {
                         type="button"
                         disabled={savingInv}
                         onClick={() => void handleSaveInventoryCounts(false)}
-                        className="rounded-xl border border-[#303630]/15 px-3.5 py-2 text-xs font-semibold hover:bg-[#F1F2EF]"
+                        className="rounded-xl border border-brand-text/15 px-3.5 py-2 text-xs font-semibold hover:bg-brand-muted"
                       >
                         Salvar Contagem
                       </button>
@@ -635,7 +635,7 @@ export function StockPage() {
                         type="button"
                         disabled={savingInv}
                         onClick={() => void handleSaveInventoryCounts(true)}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#244B36] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1c3b2a]"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-brand-primary px-4 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover"
                       >
                         <CheckSquare className="h-3.5 w-3.5" />
                         Finalizar e Aplicar Ajustes
@@ -644,29 +644,29 @@ export function StockPage() {
                   )}
                 </div>
 
-                <div className="max-h-[420px] overflow-y-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead className="sticky top-0 bg-[#F1F2EF] text-xs font-semibold uppercase text-[#303630]/70">
+                <div className="max-h-[420px] overflow-y-auto overscroll-contain">
+                  <table className="w-full text-start text-sm">
+                    <thead className="sticky top-0 bg-brand-muted text-xs font-semibold uppercase text-brand-text/70">
                       <tr>
                         <th className="px-3 py-2.5">Produto</th>
-                        <th className="px-3 py-2.5 text-right">Sistema</th>
-                        <th className="px-3 py-2.5 text-right">Contado</th>
-                        <th className="px-3 py-2.5 text-right">Diferença</th>
+                        <th className="px-3 py-2.5 text-end">Sistema</th>
+                        <th className="px-3 py-2.5 text-end">Contado</th>
+                        <th className="px-3 py-2.5 text-end">Diferença</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#F1F2EF]">
+                    <tbody className="divide-y divide-brand-muted">
                       {invItems.map((item, idx) => {
                         const diff = Math.round((item.countedQty - item.expectedQty) * 1000) / 1000;
                         return (
                           <tr key={item.id}>
                             <td className="px-3 py-2">
                               <p className="font-medium">{item.productName}</p>
-                              <p className="text-[11px] text-[#303630]/55">{item.internalCode}</p>
+                              <p className="text-[11px] text-brand-text/55">{item.internalCode}</p>
                             </td>
-                            <td className="px-3 py-2 text-right text-xs tabular-nums">
+                            <td className="px-3 py-2 text-end text-xs tabular-nums">
                               {formatQty(item.expectedQty)} {item.unit}
                             </td>
-                            <td className="px-3 py-2 text-right">
+                            <td className="px-3 py-2 text-end">
                               {activeInventory.status === 'ABERTO' && canManage ? (
                                 <input
                                   type="number"
@@ -681,15 +681,15 @@ export function StockPage() {
                                       ),
                                     );
                                   }}
-                                  className="w-24 rounded-lg border border-[#303630]/20 px-2 py-1 text-right text-sm tabular-nums outline-none focus:border-[#244B36]"
+                                  className="w-24 rounded-lg border border-brand-text/20 px-2 py-1 text-end text-sm tabular-nums outline-none focus:border-brand-primary"
                                 />
                               ) : (
                                 <span className="tabular-nums font-medium">{formatQty(item.countedQty)}</span>
                               )}
                             </td>
                             <td
-                              className={`px-3 py-2 text-right text-xs font-bold tabular-nums ${
-                                diff > 0 ? 'text-[#244B36]' : diff < 0 ? 'text-red-700' : 'text-[#303630]/50'
+                              className={`px-3 py-2 text-end text-xs font-bold tabular-nums ${
+                                diff > 0 ? 'text-brand-primary' : diff < 0 ? 'text-red-700' : 'text-brand-text/50'
                               }`}
                             >
                               {diff > 0 ? '+' : ''}
@@ -716,12 +716,12 @@ export function StockPage() {
       >
         <form onSubmit={handleSaveMovement} className="space-y-4">
           <div>
-            <label className="mb-1 block text-xs font-medium text-[#303630]/80">Produto *</label>
+            <label className="mb-1 block text-xs font-medium text-brand-text/80">Produto *</label>
             <select
               required
               value={moveForm.productId}
               onChange={(e) => setMoveForm({ ...moveForm, productId: e.target.value })}
-              className="w-full rounded-xl border border-[#303630]/15 bg-white px-3 py-2 text-sm outline-none focus:border-[#244B36]"
+              className="w-full rounded-xl border border-brand-text/15 bg-white px-3 py-2 text-sm outline-none focus:border-brand-primary"
             >
               {products.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -733,7 +733,7 @@ export function StockPage() {
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-medium text-[#303630]/80">Tipo</label>
+              <label className="mb-1 block text-xs font-medium text-brand-text/80">Tipo</label>
               <select
                 value={moveForm.type}
                 onChange={(e) =>
@@ -743,7 +743,7 @@ export function StockPage() {
                     recordFinancialLoss: e.target.value === 'PERDA',
                   })
                 }
-                className="w-full rounded-xl border border-[#303630]/15 bg-white px-3 py-2 text-sm outline-none focus:border-[#244B36]"
+                className="w-full rounded-xl border border-brand-text/15 bg-white px-3 py-2 text-sm outline-none focus:border-brand-primary"
               >
                 <option value="ENTRADA">Entrada Manual</option>
                 <option value="SAIDA">Saída Manual</option>
@@ -752,7 +752,7 @@ export function StockPage() {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-[#303630]/80">Quantidade *</label>
+              <label className="mb-1 block text-xs font-medium text-brand-text/80">Quantidade *</label>
               <input
                 required
                 type="number"
@@ -760,20 +760,20 @@ export function StockPage() {
                 min="0.001"
                 value={moveForm.qty}
                 onChange={(e) => setMoveForm({ ...moveForm, qty: e.target.value })}
-                className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm tabular-nums outline-none focus:border-[#244B36]"
+                className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm tabular-nums outline-none focus:border-brand-primary"
               />
             </div>
           </div>
 
           {moveForm.type === 'AJUSTE' && (
             <div>
-              <label className="mb-1 block text-xs font-medium text-[#303630]/80">Sentido do Ajuste</label>
+              <label className="mb-1 block text-xs font-medium text-brand-text/80">Sentido do Ajuste</label>
               <select
                 value={moveForm.adjustDirection}
                 onChange={(e) =>
                   setMoveForm({ ...moveForm, adjustDirection: e.target.value as 'ADD' | 'SUBTRACT' })
                 }
-                className="w-full rounded-xl border border-[#303630]/15 bg-white px-3 py-2 text-sm outline-none focus:border-[#244B36]"
+                className="w-full rounded-xl border border-brand-text/15 bg-white px-3 py-2 text-sm outline-none focus:border-brand-primary"
               >
                 <option value="ADD">Somar ao estoque (+)</option>
                 <option value="SUBTRACT">Subtrair do estoque (-)</option>
@@ -782,13 +782,13 @@ export function StockPage() {
           )}
 
           {moveForm.type === 'ENTRADA' && (
-            <div className="space-y-3 rounded-xl bg-[#F5F0E6]/70 p-3.5">
-              <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#244B36]">
+            <div className="space-y-3 rounded-xl bg-brand-bg/70 p-3.5">
+              <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-brand-primary">
                 <input
                   type="checkbox"
                   checked={moveForm.createBatch}
                   onChange={(e) => setMoveForm({ ...moveForm, createBatch: e.target.checked })}
-                  className="h-4 w-4 accent-[#244B36]"
+                  className="h-4 w-4 accent-brand-primary"
                 />
                 <span>Vincular novo lote com data de validade</span>
               </label>
@@ -800,7 +800,7 @@ export function StockPage() {
                       required
                       value={moveForm.batchCode}
                       onChange={(e) => setMoveForm({ ...moveForm, batchCode: e.target.value })}
-                      className="w-full rounded-lg border border-[#303630]/15 bg-white px-3 py-1.5 text-sm"
+                      className="w-full rounded-lg border border-brand-text/15 bg-white px-3 py-1.5 text-sm"
                     />
                   </div>
                   <div>
@@ -810,7 +810,7 @@ export function StockPage() {
                       type="date"
                       value={moveForm.expiryDate}
                       onChange={(e) => setMoveForm({ ...moveForm, expiryDate: e.target.value })}
-                      className="w-full rounded-lg border border-[#303630]/15 bg-white px-3 py-1.5 text-sm"
+                      className="w-full rounded-lg border border-brand-text/15 bg-white px-3 py-1.5 text-sm"
                     />
                   </div>
                 </div>
@@ -831,14 +831,14 @@ export function StockPage() {
           )}
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-[#303630]/80">Motivo / Justificativa *</label>
+            <label className="mb-1 block text-xs font-medium text-brand-text/80">Motivo / Justificativa *</label>
             <input
               required
               minLength={3}
               value={moveForm.reason}
               onChange={(e) => setMoveForm({ ...moveForm, reason: e.target.value })}
               placeholder="Ex.: Reposição prateleira, quebra de embalagem, degustação..."
-              className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm outline-none focus:border-[#244B36]"
+              className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm outline-none focus:border-brand-primary"
             />
           </div>
 
@@ -846,14 +846,14 @@ export function StockPage() {
             <button
               type="button"
               onClick={() => setMoveModalOpen(false)}
-              className="rounded-xl border border-[#303630]/15 px-4 py-2 text-sm font-medium hover:bg-[#F1F2EF]"
+              className="rounded-xl border border-brand-text/15 px-4 py-2 text-sm font-medium hover:bg-brand-muted"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={savingMove}
-              className="rounded-xl bg-[#244B36] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1c3b2a]"
+              className="rounded-xl bg-brand-primary px-4 py-2 text-sm font-semibold text-white hover:bg-brand-primary-hover"
             >
               {savingMove ? 'Registrando...' : 'Confirmar Movimentação'}
             </button>
@@ -870,21 +870,21 @@ export function StockPage() {
       >
         <form onSubmit={handleCreateInventory} className="space-y-4">
           <div>
-            <label className="mb-1 block text-xs font-medium text-[#303630]/80">Título do Inventário *</label>
+            <label className="mb-1 block text-xs font-medium text-brand-text/80">Título do Inventário *</label>
             <input
               required
               value={invTitle}
               onChange={(e) => setInvTitle(e.target.value)}
               placeholder="Ex.: Contagem Semanal Frios & Queijos"
-              className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm outline-none focus:border-[#244B36]"
+              className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm outline-none focus:border-brand-primary"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-[#303630]/80">Filtrar por Categoria (Opcional)</label>
+            <label className="mb-1 block text-xs font-medium text-brand-text/80">Filtrar por Categoria (Opcional)</label>
             <select
               value={invCatId}
               onChange={(e) => setInvCatId(e.target.value)}
-              className="w-full rounded-xl border border-[#303630]/15 bg-white px-3 py-2 text-sm outline-none focus:border-[#244B36]"
+              className="w-full rounded-xl border border-brand-text/15 bg-white px-3 py-2 text-sm outline-none focus:border-brand-primary"
             >
               <option value="">Todos os produtos ativos</option>
               {categories.map((c) => (
@@ -898,14 +898,14 @@ export function StockPage() {
             <button
               type="button"
               onClick={() => setNewInvModalOpen(false)}
-              className="rounded-xl border border-[#303630]/15 px-4 py-2 text-sm font-medium hover:bg-[#F1F2EF]"
+              className="rounded-xl border border-brand-text/15 px-4 py-2 text-sm font-medium hover:bg-brand-muted"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={savingInv}
-              className="rounded-xl bg-[#244B36] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1c3b2a]"
+              className="rounded-xl bg-brand-primary px-4 py-2 text-sm font-semibold text-white hover:bg-brand-primary-hover"
             >
               {savingInv ? 'Criando...' : 'Abrir Contagem'}
             </button>

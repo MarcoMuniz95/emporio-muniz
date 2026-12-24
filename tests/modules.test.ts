@@ -301,4 +301,45 @@ describe('Empório Muniz — Módulos Integrados (CRM, Fidelidade, Validade, Cai
     assert.equal(audit.status, 200);
     assert.ok((audit.data.logs as unknown[]).length > 0);
   });
+
+  it('deve permitir customização white-label (logo, nome, cores) exposta publicamente e aplicada no Excel', async () => {
+    // Public branding works without authentication
+    const pubBefore = await api('/api/settings/public-branding');
+    assert.equal(pubBefore.status, 200);
+    const beforeBrand = pubBefore.data.branding as { appName: string; primaryColor: string };
+    assert.equal(beforeBrand.appName, 'Empório Muniz');
+
+    // Update branding as admin
+    const upd = await api('/api/settings', {
+      method: 'PUT',
+      cookie: adminCookie,
+      body: {
+        branding: {
+          appName: 'Casa do Sabor',
+          tagline: 'Mercado Artesanal',
+          loginDescription: 'Gestão completa para empórios e mercados.',
+          logoUrl: null,
+          primaryColor: '#5C1D2E',
+          secondaryColor: '#9C6B4E',
+          backgroundColor: '#FAF5F0',
+          surfaceColor: '#FFFFFF',
+          mutedColor: '#F3ECE6',
+          textColor: '#2D2426',
+        },
+      },
+    });
+    assert.equal(upd.status, 200);
+
+    // Public endpoint reflects updated white-label brand
+    const pubAfter = await api('/api/settings/public-branding');
+    assert.equal(pubAfter.status, 200);
+    const afterBrand = pubAfter.data.branding as { appName: string; primaryColor: string };
+    assert.equal(afterBrand.appName, 'Casa do Sabor');
+    assert.equal(afterBrand.primaryColor, '#5C1D2E');
+
+    // Excel export uses custom brand slug in filename
+    const xlsx = await api('/api/reports/vendas_periodo/excel', { cookie: adminCookie });
+    assert.equal(xlsx.status, 200);
+    assert.match(xlsx.headers.get('content-disposition') || '', /casa-do-sabor-vendas_periodo/);
+  });
 });

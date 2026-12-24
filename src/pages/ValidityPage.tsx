@@ -172,7 +172,7 @@ export function ValidityPage() {
                 });
                 setBatchModalOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#244B36] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1c3b2a]"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-primary ps-3.5 pe-4 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover"
             >
               <Plus className="h-4 w-4" />
               Cadastrar Lote
@@ -182,20 +182,20 @@ export function ValidityPage() {
       />
 
       {/* Alert buckets */}
-      <div className="grid gap-3 sm:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {[
           { key: 'VENCIDO', label: 'Vencidos', count: summary.vencidos, cls: 'border-red-300 bg-red-50 text-red-900' },
           { key: 'CRITICO', label: `Até ${sortedThresholds[0] ?? 3} dias`, count: summary.criticos, cls: 'border-red-200 bg-red-50/60 text-red-800' },
           { key: 'URGENTE', label: `Até ${sortedThresholds[1] ?? 7} dias`, count: summary.urgentes, cls: 'border-amber-300 bg-amber-50 text-amber-900' },
           { key: 'ATENCAO', label: `Até ${sortedThresholds[2] ?? 15} dias`, count: summary.atencao, cls: 'border-amber-200 bg-amber-50/50 text-amber-800' },
-          { key: 'PREVENTIVO', label: `Até ${sortedThresholds[3] ?? 30} dias`, count: summary.preventivos, cls: 'border-[#71865A]/30 bg-[#F5F0E6] text-[#244B36]' },
+          { key: 'PREVENTIVO', label: `Até ${sortedThresholds[3] ?? 30} dias`, count: summary.preventivos, cls: 'border-brand-secondary/30 bg-brand-bg text-brand-primary' },
         ].map((card) => (
           <button
             key={card.key}
             type="button"
             onClick={() => setAlertFilter((prev) => (prev === card.key ? 'ALL' : card.key))}
-            className={`rounded-2xl border p-4 text-left transition hover:shadow-sm ${card.cls} ${
-              alertFilter === card.key ? 'ring-2 ring-[#244B36]' : ''
+            className={`rounded-2xl border p-4 text-start transition hover:shadow-sm ${card.cls} ${
+              alertFilter === card.key ? 'ring-2 ring-brand-primary' : ''
             }`}
           >
             <p className="text-xs font-semibold uppercase tracking-wide opacity-80">{card.label}</p>
@@ -205,20 +205,20 @@ export function ValidityPage() {
       </div>
 
       {/* Filters */}
-      <div className="grid gap-3 rounded-2xl border border-[#303630]/8 bg-white p-4 shadow-xs sm:grid-cols-3">
+      <div className="surface-card grid items-center gap-3 rounded-2xl bg-white p-4 sm:grid-cols-3">
         <div className="relative">
-          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#303630]/40" />
+          <Search className="pointer-events-none absolute top-1/2 start-3 h-4 w-4 -translate-y-1/2 text-brand-text/40" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar produto ou código do lote..."
-            className="w-full rounded-xl border border-[#303630]/15 bg-[#F1F2EF]/40 py-2 pr-3 pl-9 text-sm outline-none focus:border-[#244B36] focus:bg-white"
+            className="w-full rounded-xl border border-brand-text/15 bg-brand-muted/40 py-2 pe-3 ps-9 text-sm outline-none focus:border-brand-primary focus:bg-white"
           />
         </div>
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-xl border border-[#303630]/15 bg-white px-3 py-2 text-sm outline-none focus:border-[#244B36]"
+          className="rounded-xl border border-brand-text/15 bg-white px-3 py-2 text-sm outline-none focus:border-brand-primary"
         >
           <option value="ATIVO">Lotes ativos</option>
           <option value="ESGOTADO">Lotes esgotados</option>
@@ -228,7 +228,7 @@ export function ValidityPage() {
         <select
           value={alertFilter}
           onChange={(e) => setAlertFilter(e.target.value)}
-          className="rounded-xl border border-[#303630]/15 bg-white px-3 py-2 text-sm outline-none focus:border-[#244B36]"
+          className="rounded-xl border border-brand-text/15 bg-white px-3 py-2 text-sm outline-none focus:border-brand-primary"
         >
           <option value="ALL">Todos os níveis de validade</option>
           <option value="EXPIRING">Somente vencidos ou em alerta</option>
@@ -241,21 +241,21 @@ export function ValidityPage() {
       </div>
 
       {/* Table */}
-      <div className="overflow-hidden rounded-2xl border border-[#303630]/8 bg-white shadow-xs">
+      <div className="surface-card overflow-hidden rounded-2xl bg-white">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-[#F1F2EF]/60 text-xs font-semibold uppercase text-[#303630]/70">
+          <table className="w-full text-start text-sm">
+            <thead className="bg-brand-muted/60 text-xs font-semibold uppercase text-brand-text/70">
               <tr>
                 <th className="px-4 py-3.5">Lote</th>
                 <th className="px-4 py-3.5">Produto</th>
                 <th className="px-4 py-3.5">Fabricação</th>
                 <th className="px-4 py-3.5">Validade</th>
-                <th className="px-4 py-3.5 text-right">Saldo Lote</th>
+                <th className="px-4 py-3.5 text-end">Saldo Lote</th>
                 <th className="px-4 py-3.5">Situação</th>
-                {canManage && <th className="px-4 py-3.5 text-right">Ação</th>}
+                {canManage && <th className="px-4 py-3.5 text-end">Ação</th>}
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F1F2EF]">
+            <tbody className="divide-y divide-brand-muted">
               {loading ? (
                 <tr>
                   <td colSpan={7} className="px-4 py-8 text-center text-xs">
@@ -264,7 +264,7 @@ export function ValidityPage() {
                 </tr>
               ) : batches.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-xs text-[#303630]/60">
+                  <td colSpan={7} className="px-4 py-8 text-center text-xs text-brand-text/60">
                     Nenhum lote encontrado para os filtros aplicados.
                   </td>
                 </tr>
@@ -272,16 +272,16 @@ export function ValidityPage() {
                 batches.map((b) => {
                   const badge = ALERT_BADGE_MAP[b.alertLevel ?? 'OK'] ?? ALERT_BADGE_MAP.OK;
                   return (
-                    <tr key={b.id} className="hover:bg-[#F5F0E6]/40">
+                    <tr key={b.id} className="hover:bg-brand-bg/40">
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2 whitespace-nowrap">
-                          <CalendarClock className="h-4 w-4 shrink-0 text-[#71865A]" />
+                          <CalendarClock className="h-4 w-4 shrink-0 text-brand-secondary" />
                           <span className="font-mono text-xs font-semibold">{b.batchCode}</span>
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        <p className="font-semibold text-[#303630]">{b.productName}</p>
-                        <p className="text-xs text-[#303630]/60">{b.supplierName || b.productInternalCode}</p>
+                        <p className="font-semibold text-brand-text">{b.productName}</p>
+                        <p className="text-xs text-brand-text/60">{b.supplierName || b.productInternalCode}</p>
                       </td>
                       <td className="px-4 py-3 text-xs tabular-nums">
                         {formatDateBR(b.manufactureDate)}
@@ -289,12 +289,12 @@ export function ValidityPage() {
                       <td className="px-4 py-3 text-xs font-semibold tabular-nums">
                         {formatDateBR(b.expiryDate)}
                         {b.status === 'ATIVO' && b.daysUntilExpiry !== undefined && (
-                          <span className="ml-1.5 text-[11px] font-normal text-[#303630]/65">
+                          <span className="ms-1.5 text-[11px] font-normal text-brand-text/65">
                             ({b.daysUntilExpiry < 0 ? `${Math.abs(b.daysUntilExpiry)}d atrás` : `em ${b.daysUntilExpiry}d`})
                           </span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right font-semibold tabular-nums">
+                      <td className="px-4 py-3 text-end font-semibold tabular-nums">
                         {formatQty(b.currentQty)} / {formatQty(b.initialQty)} {b.productUnit}
                       </td>
                       <td className="px-4 py-3">
@@ -305,7 +305,7 @@ export function ValidityPage() {
                         )}
                       </td>
                       {canManage && (
-                        <td className="px-4 py-3 text-right">
+                        <td className="px-4 py-3 text-end">
                           {b.status === 'ATIVO' && b.currentQty > 0 && (
                             <button
                               type="button"
@@ -344,12 +344,12 @@ export function ValidityPage() {
       >
         <form onSubmit={handleCreateBatch} className="space-y-4">
           <div>
-            <label className="mb-1 block text-xs font-medium text-[#303630]/80">Produto *</label>
+            <label className="mb-1 block text-xs font-medium text-brand-text/80">Produto *</label>
             <select
               required
               value={batchForm.productId}
               onChange={(e) => setBatchForm({ ...batchForm, productId: e.target.value })}
-              className="w-full rounded-xl border border-[#303630]/15 bg-white px-3 py-2 text-sm outline-none focus:border-[#244B36]"
+              className="w-full rounded-xl border border-brand-text/15 bg-white px-3 py-2 text-sm outline-none focus:border-brand-primary"
             >
               {products.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -360,16 +360,16 @@ export function ValidityPage() {
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-medium text-[#303630]/80">Código do Lote *</label>
+              <label className="mb-1 block text-xs font-medium text-brand-text/80">Código do Lote *</label>
               <input
                 required
                 value={batchForm.batchCode}
                 onChange={(e) => setBatchForm({ ...batchForm, batchCode: e.target.value })}
-                className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm outline-none focus:border-[#244B36]"
+                className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm outline-none focus:border-brand-primary"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-[#303630]/80">Quantidade *</label>
+              <label className="mb-1 block text-xs font-medium text-brand-text/80">Quantidade *</label>
               <input
                 required
                 type="number"
@@ -377,58 +377,58 @@ export function ValidityPage() {
                 min="0.001"
                 value={batchForm.qty}
                 onChange={(e) => setBatchForm({ ...batchForm, qty: e.target.value })}
-                className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm tabular-nums outline-none focus:border-[#244B36]"
+                className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm tabular-nums outline-none focus:border-brand-primary"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-[#303630]/80">Data de Fabricação</label>
+              <label className="mb-1 block text-xs font-medium text-brand-text/80">Data de Fabricação</label>
               <input
                 type="date"
                 value={batchForm.manufactureDate}
                 onChange={(e) => setBatchForm({ ...batchForm, manufactureDate: e.target.value })}
-                className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm outline-none focus:border-[#244B36]"
+                className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm outline-none focus:border-brand-primary"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-[#303630]/80">Data de Validade *</label>
+              <label className="mb-1 block text-xs font-medium text-brand-text/80">Data de Validade *</label>
               <input
                 required
                 type="date"
                 value={batchForm.expiryDate}
                 onChange={(e) => setBatchForm({ ...batchForm, expiryDate: e.target.value })}
-                className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm outline-none focus:border-[#244B36]"
+                className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm outline-none focus:border-brand-primary"
               />
             </div>
           </div>
-          <label className="flex cursor-pointer items-center gap-2 rounded-xl bg-[#F5F0E6]/70 p-3 text-xs font-medium">
+          <label className="flex cursor-pointer items-center gap-2 rounded-xl bg-brand-bg/70 p-3 text-xs font-medium">
             <input
               type="checkbox"
               checked={batchForm.addToProductStock}
               onChange={(e) => setBatchForm({ ...batchForm, addToProductStock: e.target.checked })}
-              className="h-4 w-4 accent-[#244B36]"
+              className="h-4 w-4 accent-brand-primary"
             />
             <span>Somar esta quantidade ao estoque geral do produto (gera movimentação de Entrada)</span>
           </label>
           <div>
-            <label className="mb-1 block text-xs font-medium text-[#303630]/80">Observações</label>
+            <label className="mb-1 block text-xs font-medium text-brand-text/80">Observações</label>
             <input
               value={batchForm.notes}
               onChange={(e) => setBatchForm({ ...batchForm, notes: e.target.value })}
-              className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm outline-none focus:border-[#244B36]"
+              className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm outline-none focus:border-brand-primary"
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={() => setBatchModalOpen(false)}
-              className="rounded-xl border border-[#303630]/15 px-4 py-2 text-sm font-medium hover:bg-[#F1F2EF]"
+              className="rounded-xl border border-brand-text/15 px-4 py-2 text-sm font-medium hover:bg-brand-muted"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={savingBatch}
-              className="rounded-xl bg-[#244B36] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1c3b2a]"
+              className="rounded-xl bg-brand-primary px-4 py-2 text-sm font-semibold text-white hover:bg-brand-primary-hover"
             >
               {savingBatch ? 'Salvando...' : 'Salvar Lote'}
             </button>
@@ -446,7 +446,7 @@ export function ValidityPage() {
       >
         <form onSubmit={handleDiscard} className="space-y-4">
           <div>
-            <label className="mb-1 block text-xs font-medium text-[#303630]/80">
+            <label className="mb-1 block text-xs font-medium text-brand-text/80">
               Quantidade Descartada (máx: {formatQty(discardTarget?.currentQty)})
             </label>
             <input
@@ -457,17 +457,17 @@ export function ValidityPage() {
               max={discardTarget?.currentQty}
               value={discardQty}
               onChange={(e) => setDiscardQty(e.target.value)}
-              className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm tabular-nums outline-none focus:border-[#244B36]"
+              className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm tabular-nums outline-none focus:border-brand-primary"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-[#303630]/80">Motivo do Descarte *</label>
+            <label className="mb-1 block text-xs font-medium text-brand-text/80">Motivo do Descarte *</label>
             <input
               required
               minLength={3}
               value={discardReason}
               onChange={(e) => setDiscardReason(e.target.value)}
-              className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm outline-none focus:border-[#244B36]"
+              className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm outline-none focus:border-brand-primary"
             />
           </div>
           <label className="flex cursor-pointer items-center gap-2 rounded-xl bg-red-50 p-3 text-xs font-medium text-red-900">
@@ -483,7 +483,7 @@ export function ValidityPage() {
             <button
               type="button"
               onClick={() => setDiscardTarget(null)}
-              className="rounded-xl border border-[#303630]/15 px-4 py-2 text-sm font-medium hover:bg-[#F1F2EF]"
+              className="rounded-xl border border-brand-text/15 px-4 py-2 text-sm font-medium hover:bg-brand-muted"
             >
               Cancelar
             </button>

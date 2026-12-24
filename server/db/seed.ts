@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import {
+  DEFAULT_BRANDING,
   DEFAULT_PAYMENT_METHODS,
   DEFAULT_ROLE_PERMISSIONS,
   USER_ROLES,
@@ -33,6 +34,7 @@ export function ensureSystemDefaults(db: DatabaseSync): void {
     INSERT OR IGNORE INTO system_settings (key, value_json, updated_at)
     VALUES (?, ?, ?)
   `);
+  insertSetting.run('branding', JSON.stringify(DEFAULT_BRANDING), now);
   insertSetting.run(
     'store_profile',
     JSON.stringify({

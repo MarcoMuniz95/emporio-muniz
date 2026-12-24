@@ -256,7 +256,7 @@ export function PurchasesPage() {
             <button
               type="button"
               onClick={openCreateOrder}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#244B36] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1c3b2a]"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-primary ps-3.5 pe-4 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover"
             >
               <Plus className="h-4 w-4" />
               Novo Pedido de Compra
@@ -266,11 +266,11 @@ export function PurchasesPage() {
       />
 
       {/* Filters */}
-      <div className="grid gap-3 rounded-2xl border border-[#303630]/8 bg-white p-4 shadow-xs sm:grid-cols-2">
+      <div className="surface-card grid gap-3 rounded-2xl bg-white p-4 sm:grid-cols-2">
         <select
           value={supplierFilter}
           onChange={(e) => setSupplierFilter(e.target.value)}
-          className="rounded-xl border border-[#303630]/15 bg-white px-3 py-2 text-sm outline-none focus:border-[#244B36]"
+          className="rounded-xl border border-brand-text/15 bg-white px-3 py-2 text-sm outline-none focus:border-brand-primary"
         >
           <option value="">Todos os fornecedores</option>
           {suppliers.map((s) => (
@@ -282,7 +282,7 @@ export function PurchasesPage() {
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-xl border border-[#303630]/15 bg-white px-3 py-2 text-sm outline-none focus:border-[#244B36]"
+          className="rounded-xl border border-brand-text/15 bg-white px-3 py-2 text-sm outline-none focus:border-brand-primary"
         >
           <option value="ALL">Todos os status</option>
           <option value="PENDENTE">Pendentes de recebimento</option>
@@ -294,38 +294,38 @@ export function PurchasesPage() {
       {/* Orders List */}
       <div className="space-y-4">
         {loading ? (
-          <div className="rounded-2xl bg-white p-8 text-center text-sm text-[#303630]/60">
+          <div className="rounded-2xl bg-white p-8 text-center text-sm text-brand-text/60">
             Carregando pedidos...
           </div>
         ) : orders.length === 0 ? (
-          <div className="rounded-2xl border border-[#303630]/8 bg-white p-12 text-center text-sm text-[#303630]/60">
-            <ShoppingBag className="mx-auto mb-2 h-8 w-8 text-[#71865A]" />
+          <div className="rounded-2xl border border-brand-text/8 bg-white p-12 text-center text-sm text-brand-text/60">
+            <ShoppingBag className="mx-auto mb-2 h-8 w-8 text-brand-secondary" />
             Nenhum pedido de compra encontrado.
           </div>
         ) : (
           orders.map((po) => (
             <div
               key={po.id}
-              className="rounded-2xl border border-[#303630]/8 bg-white p-5 shadow-xs"
+              className="surface-card rounded-2xl bg-white p-5"
             >
-              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#F1F2EF] pb-4">
+              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-brand-muted pb-4">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-sm font-bold text-[#244B36]">{po.orderNumber}</span>
+                    <span className="font-mono text-sm font-bold text-brand-primary">{po.orderNumber}</span>
                     <Badge tone={STATUS_BADGE[po.status] ?? 'neutral'}>{po.status}</Badge>
                     {po.isDemo && <Badge tone="warning">Demo</Badge>}
                   </div>
-                  <p className="mt-1 text-sm font-semibold text-[#303630]">{po.supplierName}</p>
-                  <p className="text-xs text-[#303630]/65">
+                  <p className="mt-1 text-sm font-semibold text-brand-text">{po.supplierName}</p>
+                  <p className="text-xs text-brand-text/65">
                     Pedido em {formatDateBR(po.orderDate)} • Prazo: {po.paymentTermsLabel}
                     {po.expectedDate ? ` • Previsão: ${formatDateBR(po.expectedDate)}` : ''}
                   </p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
-                  <div className="text-right">
-                    <p className="text-xs text-[#303630]/60">Total do Pedido</p>
-                    <p className="text-lg font-bold text-[#244B36] tabular-nums">
+                  <div className="text-end">
+                    <p className="text-xs text-brand-text/60">Total do Pedido</p>
+                    <p className="text-lg font-bold text-brand-primary tabular-nums">
                       {formatBRL(po.totalCents)}
                     </p>
                   </div>
@@ -333,7 +333,7 @@ export function PurchasesPage() {
                     <button
                       type="button"
                       onClick={() => openReceiveModal(po)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#244B36] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1c3b2a]"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-brand-primary ps-3.5 pe-4 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover"
                     >
                       <PackageCheck className="h-4 w-4" />
                       Receber Mercadorias
@@ -353,35 +353,35 @@ export function PurchasesPage() {
               </div>
 
               <div className="mt-3 overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="text-[#303630]/60">
+                <table className="w-full text-start text-xs">
+                  <thead className="text-brand-text/60">
                     <tr>
                       <th className="py-1.5">Produto</th>
-                      <th className="py-1.5 text-right">Qtd. Pedida</th>
-                      <th className="py-1.5 text-right">Qtd. Recebida</th>
-                      <th className="py-1.5 text-right">Custo Unit.</th>
-                      <th className="py-1.5 text-right">Subtotal</th>
+                      <th className="py-1.5 text-end">Qtd. Pedida</th>
+                      <th className="py-1.5 text-end">Qtd. Recebida</th>
+                      <th className="py-1.5 text-end">Custo Unit.</th>
+                      <th className="py-1.5 text-end">Subtotal</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#F1F2EF]">
+                  <tbody className="divide-y divide-brand-muted">
                     {po.items?.map((item) => (
                       <tr key={item.id}>
-                        <td className="py-2 font-medium text-[#303630]">
+                        <td className="py-2 font-medium text-brand-text">
                           {item.productName}
                           {item.batchCode && (
-                            <span className="ml-2 text-[11px] text-[#71865A]">
+                            <span className="ms-2 text-[11px] text-brand-secondary">
                               (Lote {item.batchCode} • Val. {formatDateBR(item.expiryDate)})
                             </span>
                           )}
                         </td>
-                        <td className="py-2 text-right tabular-nums">
+                        <td className="py-2 text-end tabular-nums">
                           {formatQty(item.qtyOrdered)} {item.productUnit}
                         </td>
-                        <td className="py-2 text-right tabular-nums">
+                        <td className="py-2 text-end tabular-nums">
                           {formatQty(item.qtyReceived)} {item.productUnit}
                         </td>
-                        <td className="py-2 text-right tabular-nums">{formatBRL(item.unitCostCents)}</td>
-                        <td className="py-2 text-right font-semibold tabular-nums">
+                        <td className="py-2 text-end tabular-nums">{formatBRL(item.unitCostCents)}</td>
+                        <td className="py-2 text-end font-semibold tabular-nums">
                           {formatBRL(item.totalCents)}
                         </td>
                       </tr>
@@ -409,7 +409,7 @@ export function PurchasesPage() {
                 required
                 value={orderForm.supplierId}
                 onChange={(e) => setOrderForm({ ...orderForm, supplierId: e.target.value })}
-                className="w-full rounded-xl border border-[#303630]/15 bg-white px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-brand-text/15 bg-white px-3 py-2 text-sm"
               >
                 {suppliers.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -425,7 +425,7 @@ export function PurchasesPage() {
                 required
                 value={orderForm.orderDate}
                 onChange={(e) => setOrderForm({ ...orderForm, orderDate: e.target.value })}
-                className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm"
               />
             </div>
             <div>
@@ -435,7 +435,7 @@ export function PurchasesPage() {
                 onChange={(e) =>
                   setOrderForm({ ...orderForm, paymentTermsDays: Number(e.target.value) })
                 }
-                className="w-full rounded-xl border border-[#303630]/15 bg-white px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-brand-text/15 bg-white px-3 py-2 text-sm"
               >
                 {PAYMENT_TERMS.map((t) => (
                   <option key={t.days} value={t.days}>
@@ -446,9 +446,9 @@ export function PurchasesPage() {
             </div>
           </div>
 
-          <div className="space-y-2 rounded-xl border border-[#F1F2EF] bg-[#F1F2EF]/40 p-3.5">
+          <div className="space-y-2 rounded-xl border border-brand-muted bg-brand-muted/40 p-3.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase text-[#303630]/75">Itens do Pedido</span>
+              <span className="text-xs font-semibold uppercase text-brand-text/75">Itens do Pedido</span>
               <button
                 type="button"
                 onClick={() => {
@@ -466,7 +466,7 @@ export function PurchasesPage() {
                     ],
                   }));
                 }}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#244B36] hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-brand-primary hover:underline"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Adicionar item
@@ -493,7 +493,7 @@ export function PurchasesPage() {
                       ),
                     }));
                   }}
-                  className="rounded-lg border border-[#303630]/15 bg-white px-2.5 py-2 text-xs sm:col-span-6"
+                  className="rounded-lg border border-brand-text/15 bg-white px-2.5 py-2 text-xs sm:col-span-6"
                 >
                   {products.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -513,7 +513,7 @@ export function PurchasesPage() {
                     }))
                   }
                   placeholder="Qtde"
-                  className="rounded-lg border border-[#303630]/15 bg-white px-2.5 py-2 text-right text-xs tabular-nums sm:col-span-2"
+                  className="rounded-lg border border-brand-text/15 bg-white px-2.5 py-2 text-end text-xs tabular-nums sm:col-span-2"
                 />
                 <input
                   value={row.costReais}
@@ -526,7 +526,7 @@ export function PurchasesPage() {
                     }))
                   }
                   placeholder="Custo R$"
-                  className="rounded-lg border border-[#303630]/15 bg-white px-2.5 py-2 text-right text-xs tabular-nums sm:col-span-3"
+                  className="rounded-lg border border-brand-text/15 bg-white px-2.5 py-2 text-end text-xs tabular-nums sm:col-span-3"
                 />
                 <button
                   type="button"
@@ -537,7 +537,7 @@ export function PurchasesPage() {
                       items: prev.items.filter((_, i) => i !== idx),
                     }))
                   }
-                  className="flex justify-center rounded-lg p-1.5 text-[#303630]/50 hover:bg-red-50 hover:text-red-700 disabled:opacity-30 sm:col-span-1"
+                  className="flex justify-center rounded-lg p-1.5 text-brand-text/50 hover:bg-red-50 hover:text-red-700 disabled:opacity-30 sm:col-span-1"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -551,7 +551,7 @@ export function PurchasesPage() {
               <input
                 value={orderForm.discountReais}
                 onChange={(e) => setOrderForm({ ...orderForm, discountReais: e.target.value })}
-                className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm tabular-nums"
+                className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm tabular-nums"
               />
             </div>
             <div>
@@ -560,12 +560,12 @@ export function PurchasesPage() {
                 type="date"
                 value={orderForm.expectedDate}
                 onChange={(e) => setOrderForm({ ...orderForm, expectedDate: e.target.value })}
-                className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm"
               />
             </div>
-            <div className="flex flex-col justify-end rounded-xl bg-[#F5F0E6] px-4 py-2 text-right">
-              <span className="text-[11px] text-[#303630]/70">Total Previsto</span>
-              <span className="text-lg font-bold text-[#244B36] tabular-nums">
+            <div className="flex flex-col justify-end rounded-xl bg-brand-bg px-4 py-2 text-end">
+              <span className="text-[11px] text-brand-text/70">Total Previsto</span>
+              <span className="text-lg font-bold text-brand-primary tabular-nums">
                 {formatBRL(orderTotalPreview)}
               </span>
             </div>
@@ -576,7 +576,7 @@ export function PurchasesPage() {
             <input
               value={orderForm.notes}
               onChange={(e) => setOrderForm({ ...orderForm, notes: e.target.value })}
-              className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm"
             />
           </div>
 
@@ -584,14 +584,14 @@ export function PurchasesPage() {
             <button
               type="button"
               onClick={() => setCreateOpen(false)}
-              className="rounded-xl border border-[#303630]/15 px-4 py-2 text-sm"
+              className="rounded-xl border border-brand-text/15 px-4 py-2 text-sm"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={savingOrder}
-              className="rounded-xl bg-[#244B36] px-5 py-2 text-sm font-semibold text-white"
+              className="rounded-xl bg-brand-primary px-5 py-2 text-sm font-semibold text-white"
             >
               {savingOrder ? 'Salvando...' : 'Registrar Pedido'}
             </button>
@@ -608,26 +608,26 @@ export function PurchasesPage() {
         maxWidth="max-w-4xl"
       >
         <form onSubmit={handleConfirmReceive} className="space-y-4">
-          <div className="overflow-x-auto rounded-xl border border-[#F1F2EF]">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-[#F1F2EF] font-semibold">
+          <div className="overflow-x-auto rounded-xl border border-brand-muted">
+            <table className="w-full text-start text-xs">
+              <thead className="bg-brand-muted font-semibold">
                 <tr>
                   <th className="px-3 py-2.5">Produto</th>
-                  <th className="px-3 py-2.5 text-right">Pedido</th>
-                  <th className="px-3 py-2.5 text-right">Recebido</th>
-                  <th className="px-3 py-2.5 text-right">Custo Unit. (R$)</th>
+                  <th className="px-3 py-2.5 text-end">Pedido</th>
+                  <th className="px-3 py-2.5 text-end">Recebido</th>
+                  <th className="px-3 py-2.5 text-end">Custo Unit. (R$)</th>
                   <th className="px-3 py-2.5">Lote (Opcional)</th>
                   <th className="px-3 py-2.5">Validade (Opcional)</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F1F2EF]">
+              <tbody className="divide-y divide-brand-muted">
                 {receiveItems.map((item, idx) => (
                   <tr key={item.itemId}>
                     <td className="px-3 py-2 font-semibold">{item.productName}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">
+                    <td className="px-3 py-2 text-end tabular-nums">
                       {formatQty(item.qtyOrdered)} {item.unit}
                     </td>
-                    <td className="px-3 py-2 text-right">
+                    <td className="px-3 py-2 text-end">
                       <input
                         type="number"
                         step="0.001"
@@ -638,10 +638,10 @@ export function PurchasesPage() {
                             prev.map((r, i) => (i === idx ? { ...r, qtyReceived: e.target.value } : r)),
                           )
                         }
-                        className="w-20 rounded-lg border border-[#303630]/20 px-2 py-1 text-right tabular-nums"
+                        className="w-20 rounded-lg border border-brand-text/20 px-2 py-1 text-end tabular-nums"
                       />
                     </td>
-                    <td className="px-3 py-2 text-right">
+                    <td className="px-3 py-2 text-end">
                       <input
                         value={item.costReais}
                         onChange={(e) =>
@@ -649,7 +649,7 @@ export function PurchasesPage() {
                             prev.map((r, i) => (i === idx ? { ...r, costReais: e.target.value } : r)),
                           )
                         }
-                        className="w-24 rounded-lg border border-[#303630]/20 px-2 py-1 text-right tabular-nums"
+                        className="w-24 rounded-lg border border-brand-text/20 px-2 py-1 text-end tabular-nums"
                       />
                     </td>
                     <td className="px-3 py-2">
@@ -661,7 +661,7 @@ export function PurchasesPage() {
                           )
                         }
                         placeholder="Lote..."
-                        className="w-28 rounded-lg border border-[#303630]/20 px-2 py-1"
+                        className="w-28 rounded-lg border border-brand-text/20 px-2 py-1"
                       />
                     </td>
                     <td className="px-3 py-2">
@@ -673,7 +673,7 @@ export function PurchasesPage() {
                             prev.map((r, i) => (i === idx ? { ...r, expiryDate: e.target.value } : r)),
                           )
                         }
-                        className="rounded-lg border border-[#303630]/20 px-2 py-1"
+                        className="rounded-lg border border-brand-text/20 px-2 py-1"
                       />
                     </td>
                   </tr>
@@ -682,26 +682,26 @@ export function PurchasesPage() {
             </table>
           </div>
 
-          <div className="grid gap-4 rounded-xl bg-[#F5F0E6] p-3.5 text-xs sm:grid-cols-2">
+          <div className="grid gap-4 rounded-xl bg-brand-bg p-3.5 text-xs sm:grid-cols-2">
             <div>
-              <label className="mb-1 block font-semibold text-[#244B36]">
+              <label className="mb-1 block font-semibold text-brand-primary">
                 Atualização de Custo do Produto
               </label>
               <select
                 value={costStrategy}
                 onChange={(e) => setCostStrategy(e.target.value as typeof costStrategy)}
-                className="w-full rounded-lg border border-[#303630]/15 bg-white px-3 py-1.5"
+                className="w-full rounded-lg border border-brand-text/15 bg-white px-3 py-1.5"
               >
                 <option value="WEIGHTED_AVG">Custo Médio Ponderado (Recomendado)</option>
                 <option value="LATEST">Substituir pelo último custo da compra</option>
               </select>
             </div>
-            <label className="flex cursor-pointer items-center gap-2 font-medium text-[#244B36]">
+            <label className="flex cursor-pointer items-center gap-2 font-medium text-brand-primary">
               <input
                 type="checkbox"
                 checked={createPayable}
                 onChange={(e) => setCreatePayable(e.target.checked)}
-                className="h-4 w-4 accent-[#244B36]"
+                className="h-4 w-4 accent-brand-primary"
               />
               <span>Gerar automaticamente Conta a Pagar ({receiveTarget?.paymentTermsLabel})</span>
             </label>
@@ -711,14 +711,14 @@ export function PurchasesPage() {
             <button
               type="button"
               onClick={() => setReceiveTarget(null)}
-              className="rounded-xl border border-[#303630]/15 px-4 py-2 text-sm"
+              className="rounded-xl border border-brand-text/15 px-4 py-2 text-sm"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={receiving}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#244B36] px-5 py-2 text-sm font-semibold text-white"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-primary px-5 py-2 text-sm font-semibold text-white"
             >
               <CheckCircle2 className="h-4 w-4" />
               {receiving ? 'Processando...' : 'Confirmar Recebimento'}

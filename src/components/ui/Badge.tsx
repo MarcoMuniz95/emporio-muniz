@@ -3,11 +3,11 @@ import React from 'react';
 export type BadgeTone = 'forest' | 'olive' | 'warning' | 'danger' | 'neutral';
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
-  forest: 'bg-[#244B36]/12 text-[#244B36] border-[#244B36]/20',
-  olive: 'bg-[#71865A]/15 text-[#4B5B39] border-[#71865A]/25',
+  forest: 'bg-brand-primary/12 text-brand-primary border-brand-primary/20',
+  olive: 'bg-brand-secondary/15 text-[#4B5B39] border-brand-secondary/25',
   warning: 'bg-amber-50 text-amber-800 border-amber-200',
   danger: 'bg-red-50 text-red-800 border-red-200',
-  neutral: 'bg-[#F1F2EF] text-[#303630]/80 border-[#303630]/10',
+  neutral: 'bg-brand-muted text-brand-text/80 border-brand-text/10',
 };
 
 export function Badge({

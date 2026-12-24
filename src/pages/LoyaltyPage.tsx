@@ -269,7 +269,7 @@ export function LoyaltyPage() {
   };
 
   if (loading && !data) {
-    return <div className="py-12 text-center text-sm text-[#303630]/60">Carregando programa de fidelidade...</div>;
+    return <div className="py-12 text-center text-sm text-brand-text/60">Carregando programa de fidelidade...</div>;
   }
 
   return (
@@ -279,7 +279,7 @@ export function LoyaltyPage() {
         subtitle="Acúmulo e resgate de pontos, cupons de desconto, promoções e benefícios de aniversário."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex rounded-xl border border-[#303630]/10 bg-white p-1">
+            <div className="surface-card flex flex-wrap gap-1 rounded-xl bg-white p-1">
               {[
                 { id: 'membros', label: 'Membros & Pontos' },
                 { id: 'cupons', label: 'Cupons' },
@@ -291,7 +291,7 @@ export function LoyaltyPage() {
                   type="button"
                   onClick={() => setTab(t.id as typeof tab)}
                   className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                    tab === t.id ? 'bg-[#244B36] text-white' : 'text-[#303630]/75 hover:bg-[#F1F2EF]'
+                    tab === t.id ? 'bg-brand-primary text-white' : 'text-brand-text/75 hover:bg-brand-muted'
                   }`}
                 >
                   {t.label}
@@ -302,7 +302,7 @@ export function LoyaltyPage() {
               <button
                 type="button"
                 onClick={handleBirthdayCampaign}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#71865A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#5e714a]"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-secondary ps-3 pe-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-secondary-hover"
               >
                 <Cake className="h-3.5 w-3.5" />
                 Bonificar Aniversariantes
@@ -314,41 +314,41 @@ export function LoyaltyPage() {
 
       {data && tab === 'membros' && (
         <div className="grid gap-6 lg:grid-cols-3">
-          <div className="overflow-hidden rounded-2xl border border-[#303630]/8 bg-white shadow-xs lg:col-span-2">
-            <div className="border-b border-[#F1F2EF] px-5 py-4">
-              <h2 className="text-base font-semibold text-[#303630]">Ranking de Pontuação dos Clientes</h2>
+          <div className="surface-card overflow-hidden rounded-2xl bg-white lg:col-span-2">
+            <div className="border-b border-brand-muted px-5 py-4">
+              <h2 className="text-base font-semibold text-brand-text">Ranking de Pontuação dos Clientes</h2>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-[#F1F2EF]/60 text-xs font-semibold uppercase text-[#303630]/70">
+              <table className="w-full text-start text-sm">
+                <thead className="bg-brand-muted/60 text-xs font-semibold uppercase text-brand-text/70">
                   <tr>
                     <th className="px-4 py-3">Cliente</th>
-                    <th className="px-4 py-3 text-right">Compras</th>
-                    <th className="px-4 py-3 text-right">Total Gasto</th>
-                    <th className="px-4 py-3 text-right">Saldo Pontos</th>
-                    <th className="px-4 py-3 text-right">Equivalente</th>
-                    {canManage && <th className="px-4 py-3 text-right">Ação</th>}
+                    <th className="px-4 py-3 text-end">Compras</th>
+                    <th className="px-4 py-3 text-end">Total Gasto</th>
+                    <th className="px-4 py-3 text-end">Saldo Pontos</th>
+                    <th className="px-4 py-3 text-end">Equivalente</th>
+                    {canManage && <th className="px-4 py-3 text-end">Ação</th>}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F1F2EF]">
+                <tbody className="divide-y divide-brand-muted">
                   {data.topMembers.map((m) => (
-                    <tr key={m.id} className="hover:bg-[#F5F0E6]/40">
+                    <tr key={m.id} className="hover:bg-brand-bg/40">
                       <td className="px-4 py-3">
-                        <p className="font-semibold text-[#303630]">{m.name}</p>
-                        <p className="text-xs text-[#303630]/60">{m.phone || '—'}</p>
+                        <p className="font-semibold text-brand-text">{m.name}</p>
+                        <p className="text-xs text-brand-text/60">{m.phone || '—'}</p>
                       </td>
-                      <td className="px-4 py-3 text-right text-xs tabular-nums">{m.purchaseCount}</td>
-                      <td className="px-4 py-3 text-right text-xs tabular-nums">
+                      <td className="px-4 py-3 text-end text-xs tabular-nums">{m.purchaseCount}</td>
+                      <td className="px-4 py-3 text-end text-xs tabular-nums">
                         {formatBRL(m.totalSpentCents)}
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-4 py-3 text-end">
                         <Badge tone="forest">{m.loyaltyPoints} pts</Badge>
                       </td>
-                      <td className="px-4 py-3 text-right text-xs font-semibold tabular-nums text-[#71865A]">
+                      <td className="px-4 py-3 text-end text-xs font-semibold tabular-nums text-brand-secondary">
                         {formatBRL(m.loyaltyPoints * cfgForm.pointValueCents)}
                       </td>
                       {canManage && (
-                        <td className="px-4 py-3 text-right">
+                        <td className="px-4 py-3 text-end">
                           <button
                             type="button"
                             onClick={() => {
@@ -359,7 +359,7 @@ export function LoyaltyPage() {
                               setPtsDesc('Bonificação especial de fidelidade');
                               setPtsModal(true);
                             }}
-                            className="rounded-lg bg-[#244B36]/10 px-2.5 py-1 text-xs font-semibold text-[#244B36] hover:bg-[#244B36] hover:text-white"
+                            className="rounded-lg bg-brand-primary/10 px-2.5 py-1 text-xs font-semibold text-brand-primary hover:bg-brand-primary hover:text-white"
                           >
                             Ajustar / Resgatar
                           </button>
@@ -373,50 +373,50 @@ export function LoyaltyPage() {
           </div>
 
           <div className="space-y-4">
-            <div className="rounded-2xl border border-[#303630]/8 bg-white p-5 shadow-xs">
-              <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-[#244B36]">
-                <Cake className="h-4 w-4 text-[#71865A]" />
+            <div className="surface-card rounded-2xl bg-white p-5">
+              <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-brand-primary">
+                <Cake className="h-4 w-4 text-brand-secondary" />
                 Aniversariantes do Mês ({data.birthdayCampaignTargets.length})
               </h3>
               {data.birthdayCampaignTargets.length === 0 ? (
-                <p className="text-xs text-[#303630]/60">Nenhum aniversariante este mês.</p>
+                <p className="text-xs text-brand-text/60">Nenhum aniversariante este mês.</p>
               ) : (
                 <ul className="space-y-2 text-xs">
                   {data.birthdayCampaignTargets.map((b) => (
                     <li
                       key={b.id}
-                      className="flex items-center justify-between rounded-xl bg-[#F5F0E6]/70 px-3 py-2"
+                      className="flex items-center justify-between rounded-xl bg-brand-bg/70 px-3 py-2"
                     >
                       <div>
                         <p className="font-semibold">{b.name}</p>
-                        <p className="text-[11px] text-[#303630]/65">
+                        <p className="text-[11px] text-brand-text/65">
                           Dia {formatDateBR(b.birthDate).slice(0, 5)} • {b.loyaltyPoints} pts
                         </p>
                       </div>
-                      <Gift className="h-4 w-4 text-[#71865A]" />
+                      <Gift className="h-4 w-4 text-brand-secondary" />
                     </li>
                   ))}
                 </ul>
               )}
             </div>
 
-            <div className="rounded-2xl border border-[#303630]/8 bg-white p-5 shadow-xs">
-              <h3 className="mb-3 text-sm font-semibold text-[#303630]">Últimas Movimentações</h3>
-              <div className="max-h-72 space-y-2 overflow-y-auto text-xs">
+            <div className="surface-card rounded-2xl bg-white p-5">
+              <h3 className="mb-3 text-sm font-semibold text-brand-text">Últimas Movimentações</h3>
+              <div className="max-h-72 space-y-2 overflow-y-auto overscroll-contain text-xs">
                 {data.recentTransactions.length === 0 ? (
-                  <p className="text-[#303630]/60">Sem transações recentes.</p>
+                  <p className="text-brand-text/60">Sem transações recentes.</p>
                 ) : (
                   data.recentTransactions.map((t) => (
-                    <div key={t.id} className="rounded-xl border border-[#F1F2EF] p-2.5">
+                    <div key={t.id} className="rounded-xl border border-brand-muted p-2.5">
                       <div className="flex justify-between font-semibold">
                         <span>{t.customerName}</span>
-                        <span className={t.pointsDelta >= 0 ? 'text-[#244B36]' : 'text-red-700'}>
+                        <span className={t.pointsDelta >= 0 ? 'text-brand-primary' : 'text-red-700'}>
                           {t.pointsDelta >= 0 ? '+' : ''}
                           {t.pointsDelta} pts
                         </span>
                       </div>
-                      <p className="mt-0.5 text-[11px] text-[#303630]/70">{t.description}</p>
-                      <p className="mt-0.5 text-[10px] text-[#303630]/50">
+                      <p className="mt-0.5 text-[11px] text-brand-text/70">{t.description}</p>
+                      <p className="mt-0.5 text-[10px] text-brand-text/50">
                         {formatDateTimeBR(t.createdAt)} • Saldo: {t.balanceAfter} pts
                       </p>
                     </div>
@@ -435,7 +435,7 @@ export function LoyaltyPage() {
               <button
                 type="button"
                 onClick={() => setCouponModal(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#244B36] px-4 py-2 text-xs font-semibold text-white"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-primary px-4 py-2 text-xs font-semibold text-white"
               >
                 <Plus className="h-4 w-4" />
                 Novo Cupom
@@ -446,11 +446,11 @@ export function LoyaltyPage() {
             {data.coupons.map((cp) => (
               <div
                 key={cp.id}
-                className="flex flex-col justify-between rounded-2xl border border-[#303630]/8 bg-white p-5 shadow-xs"
+                className="surface-card flex flex-col justify-between rounded-2xl bg-white p-5"
               >
                 <div>
                   <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#244B36] px-3 py-1 font-mono text-xs font-bold text-[#F5F0E6]">
+                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-brand-primary px-3 py-1 font-mono text-xs font-bold text-brand-bg">
                       <Ticket className="h-3.5 w-3.5" />
                       {cp.code}
                     </span>
@@ -458,8 +458,8 @@ export function LoyaltyPage() {
                       {cp.active ? 'Ativo' : 'Inativo'}
                     </Badge>
                   </div>
-                  <p className="mt-3 text-sm font-semibold text-[#303630]">{cp.description}</p>
-                  <p className="mt-1 text-xs text-[#303630]/65">
+                  <p className="mt-3 text-sm font-semibold text-brand-text">{cp.description}</p>
+                  <p className="mt-1 text-xs text-brand-text/65">
                     Desconto:{' '}
                     <strong>
                       {cp.discountType === 'PERCENTUAL'
@@ -468,11 +468,11 @@ export function LoyaltyPage() {
                     </strong>{' '}
                     • Mínimo: {formatBRL(cp.minPurchaseCents)}
                   </p>
-                  <p className="mt-1 text-xs text-[#303630]/65">
+                  <p className="mt-1 text-xs text-brand-text/65">
                     Validade: {formatDateBR(cp.validFrom)} a {formatDateBR(cp.validUntil)}
                   </p>
                 </div>
-                <div className="mt-4 flex items-center justify-between border-t border-[#F1F2EF] pt-3 text-xs">
+                <div className="mt-4 flex items-center justify-between border-t border-brand-muted pt-3 text-xs">
                   <span>
                     Usos: {cp.usedCount}
                     {cp.maxUses ? ` / ${cp.maxUses}` : ''} • Segmento: {cp.targetSegment}
@@ -485,7 +485,7 @@ export function LoyaltyPage() {
                           () => void loadData(),
                         )
                       }
-                      className="font-semibold text-[#244B36] hover:underline"
+                      className="font-semibold text-brand-primary hover:underline"
                     >
                       {cp.active ? 'Desativar' : 'Ativar'}
                     </button>
@@ -504,7 +504,7 @@ export function LoyaltyPage() {
               <button
                 type="button"
                 onClick={() => setPromoModal(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#244B36] px-4 py-2 text-xs font-semibold text-white"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-primary px-4 py-2 text-xs font-semibold text-white"
               >
                 <Plus className="h-4 w-4" />
                 Nova Promoção
@@ -515,12 +515,12 @@ export function LoyaltyPage() {
             {data.promotions.map((pr) => (
               <div
                 key={pr.id}
-                className="flex flex-col justify-between rounded-2xl border border-[#303630]/8 bg-white p-5 shadow-xs"
+                className="surface-card flex flex-col justify-between rounded-2xl bg-white p-5"
               >
                 <div>
                   <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#244B36]">
-                      <Sparkles className="h-4 w-4 text-[#71865A]" />
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-primary">
+                      <Sparkles className="h-4 w-4 text-brand-secondary" />
                       {pr.categoryName || pr.productName || 'Campanha Geral'}
                     </span>
                     <Badge tone={pr.active ? 'forest' : 'neutral'}>
@@ -528,15 +528,15 @@ export function LoyaltyPage() {
                     </Badge>
                   </div>
                   <h3 className="mt-2 text-base font-semibold">{pr.name}</h3>
-                  <p className="mt-1 text-xs text-[#303630]/70">{pr.description}</p>
-                  <p className="mt-2 text-xs text-[#71865A] font-semibold">
+                  <p className="mt-1 text-xs text-brand-text/70">{pr.description}</p>
+                  <p className="mt-2 text-xs text-brand-secondary font-semibold">
                     Benefício:{' '}
                     {pr.discountType === 'PERCENTUAL'
                       ? `${(pr.discountValue / 100).toFixed(1)}% OFF`
                       : `${formatBRL(pr.discountValue)} OFF`}
                   </p>
                 </div>
-                <div className="mt-4 flex items-center justify-between border-t border-[#F1F2EF] pt-3 text-xs">
+                <div className="mt-4 flex items-center justify-between border-t border-brand-muted pt-3 text-xs">
                   <span>
                     {formatDateBR(pr.startDate)} a {formatDateBR(pr.endDate)}
                   </span>
@@ -548,7 +548,7 @@ export function LoyaltyPage() {
                           () => void loadData(),
                         )
                       }
-                      className="font-semibold text-[#244B36] hover:underline"
+                      className="font-semibold text-brand-primary hover:underline"
                     >
                       {pr.active ? 'Pausar' : 'Ativar'}
                     </button>
@@ -563,11 +563,11 @@ export function LoyaltyPage() {
       {tab === 'regras' && (
         <form
           onSubmit={handleSaveRules}
-          className="max-w-2xl space-y-4 rounded-2xl border border-[#303630]/8 bg-white p-6 shadow-xs"
+          className="surface-card max-w-2xl space-y-4 rounded-2xl bg-white p-6"
         >
-          <div className="flex items-center gap-2 border-b border-[#F1F2EF] pb-3">
-            <Award className="h-5 w-5 text-[#244B36]" />
-            <h2 className="text-base font-semibold text-[#303630]">Regras Configuráveis de Pontuação</h2>
+          <div className="flex items-center gap-2 border-b border-brand-muted pb-3">
+            <Award className="h-5 w-5 text-brand-primary" />
+            <h2 className="text-base font-semibold text-brand-text">Regras Configuráveis de Pontuação</h2>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
@@ -579,7 +579,7 @@ export function LoyaltyPage() {
                 disabled={!canManage}
                 value={cfgForm.pointsPerReal}
                 onChange={(e) => setCfgForm({ ...cfgForm, pointsPerReal: Number(e.target.value) })}
-                className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm tabular-nums"
+                className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm tabular-nums"
               />
             </div>
             <div>
@@ -590,7 +590,7 @@ export function LoyaltyPage() {
                 disabled={!canManage}
                 value={cfgForm.pointValueCents}
                 onChange={(e) => setCfgForm({ ...cfgForm, pointValueCents: Number(e.target.value) })}
-                className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm tabular-nums"
+                className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm tabular-nums"
               />
             </div>
             <div>
@@ -601,7 +601,7 @@ export function LoyaltyPage() {
                 disabled={!canManage}
                 value={cfgForm.minRedeemPoints}
                 onChange={(e) => setCfgForm({ ...cfgForm, minRedeemPoints: Number(e.target.value) })}
-                className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm tabular-nums"
+                className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm tabular-nums"
               />
             </div>
             <div>
@@ -612,14 +612,14 @@ export function LoyaltyPage() {
                 disabled={!canManage}
                 value={cfgForm.birthdayBonusPoints}
                 onChange={(e) => setCfgForm({ ...cfgForm, birthdayBonusPoints: Number(e.target.value) })}
-                className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm tabular-nums"
+                className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm tabular-nums"
               />
             </div>
           </div>
           {canManage && (
             <button
               type="submit"
-              className="rounded-xl bg-[#244B36] px-5 py-2 text-sm font-semibold text-white hover:bg-[#1c3b2a]"
+              className="rounded-xl bg-brand-primary px-5 py-2 text-sm font-semibold text-white hover:bg-brand-primary-hover"
             >
               Salvar Regras
             </button>
@@ -634,13 +634,13 @@ export function LoyaltyPage() {
             <div>
               <label className="mb-1 block text-xs font-medium">Código do Cupom *</label>
               <div className="relative">
-                <Tag className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#303630]/40" />
+                <Tag className="pointer-events-none absolute top-1/2 start-3 h-3.5 w-3.5 -translate-y-1/2 text-brand-text/40" />
                 <input
                   required
                   value={couponForm.code}
                   onChange={(e) => setCouponForm({ ...couponForm, code: e.target.value.toUpperCase() })}
                   placeholder="VINHOS15"
-                  className="w-full rounded-xl border border-[#303630]/15 py-2 pr-3 pl-8 text-sm uppercase"
+                  className="w-full rounded-xl border border-brand-text/15 py-2 pe-3 ps-8 text-sm uppercase"
                 />
               </div>
             </div>
@@ -654,7 +654,7 @@ export function LoyaltyPage() {
                     targetSegment: e.target.value as typeof couponForm.targetSegment,
                   })
                 }
-                className="w-full rounded-xl border border-[#303630]/15 bg-white px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-brand-text/15 bg-white px-3 py-2 text-sm"
               >
                 <option value="TODOS">Todos os clientes</option>
                 <option value="RECORRENTES">Clientes recorrentes</option>
@@ -669,7 +669,7 @@ export function LoyaltyPage() {
               required
               value={couponForm.description}
               onChange={(e) => setCouponForm({ ...couponForm, description: e.target.value })}
-              className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm"
             />
           </div>
           <div className="grid gap-4 sm:grid-cols-3">
@@ -680,7 +680,7 @@ export function LoyaltyPage() {
                 onChange={(e) =>
                   setCouponForm({ ...couponForm, discountType: e.target.value as 'PERCENTUAL' | 'FIXO' })
                 }
-                className="w-full rounded-xl border border-[#303630]/15 bg-white px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-brand-text/15 bg-white px-3 py-2 text-sm"
               >
                 <option value="PERCENTUAL">Percentual (%)</option>
                 <option value="FIXO">Valor Fixo (R$)</option>
@@ -694,7 +694,7 @@ export function LoyaltyPage() {
                 required
                 value={couponForm.valueInput}
                 onChange={(e) => setCouponForm({ ...couponForm, valueInput: e.target.value })}
-                className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm tabular-nums"
+                className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm tabular-nums"
               />
             </div>
             <div>
@@ -702,7 +702,7 @@ export function LoyaltyPage() {
               <input
                 value={couponForm.minPurchaseReais}
                 onChange={(e) => setCouponForm({ ...couponForm, minPurchaseReais: e.target.value })}
-                className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm tabular-nums"
+                className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm tabular-nums"
               />
             </div>
           </div>
@@ -714,7 +714,7 @@ export function LoyaltyPage() {
                 required
                 value={couponForm.validFrom}
                 onChange={(e) => setCouponForm({ ...couponForm, validFrom: e.target.value })}
-                className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm"
               />
             </div>
             <div>
@@ -724,7 +724,7 @@ export function LoyaltyPage() {
                 required
                 value={couponForm.validUntil}
                 onChange={(e) => setCouponForm({ ...couponForm, validUntil: e.target.value })}
-                className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm"
               />
             </div>
             <div>
@@ -734,7 +734,7 @@ export function LoyaltyPage() {
                 min="1"
                 value={couponForm.maxUses}
                 onChange={(e) => setCouponForm({ ...couponForm, maxUses: e.target.value })}
-                className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm"
               />
             </div>
           </div>
@@ -742,13 +742,13 @@ export function LoyaltyPage() {
             <button
               type="button"
               onClick={() => setCouponModal(false)}
-              className="rounded-xl border border-[#303630]/15 px-4 py-2 text-sm"
+              className="rounded-xl border border-brand-text/15 px-4 py-2 text-sm"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-[#244B36] px-4 py-2 text-sm font-semibold text-white"
+              className="rounded-xl bg-brand-primary px-4 py-2 text-sm font-semibold text-white"
             >
               Criar Cupom
             </button>
@@ -765,7 +765,7 @@ export function LoyaltyPage() {
               required
               value={promoForm.name}
               onChange={(e) => setPromoForm({ ...promoForm, name: e.target.value })}
-              className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm"
             />
           </div>
           <div>
@@ -774,7 +774,7 @@ export function LoyaltyPage() {
               required
               value={promoForm.description}
               onChange={(e) => setPromoForm({ ...promoForm, description: e.target.value })}
-              className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm"
             />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -783,7 +783,7 @@ export function LoyaltyPage() {
               <select
                 value={promoForm.categoryId}
                 onChange={(e) => setPromoForm({ ...promoForm, categoryId: e.target.value })}
-                className="w-full rounded-xl border border-[#303630]/15 bg-white px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-brand-text/15 bg-white px-3 py-2 text-sm"
               >
                 <option value="">Todas as categorias</option>
                 {categories.map((c) => (
@@ -798,7 +798,7 @@ export function LoyaltyPage() {
               <select
                 value={promoForm.productId}
                 onChange={(e) => setPromoForm({ ...promoForm, productId: e.target.value })}
-                className="w-full rounded-xl border border-[#303630]/15 bg-white px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-brand-text/15 bg-white px-3 py-2 text-sm"
               >
                 <option value="">Qualquer produto</option>
                 {products.map((p) => (
@@ -817,7 +817,7 @@ export function LoyaltyPage() {
                 onChange={(e) =>
                   setPromoForm({ ...promoForm, discountType: e.target.value as 'PERCENTUAL' | 'FIXO' })
                 }
-                className="w-full rounded-xl border border-[#303630]/15 bg-white px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-brand-text/15 bg-white px-3 py-2 text-sm"
               >
                 <option value="PERCENTUAL">Percentual (%)</option>
                 <option value="FIXO">Fixo (R$)</option>
@@ -829,7 +829,7 @@ export function LoyaltyPage() {
                 required
                 value={promoForm.valueInput}
                 onChange={(e) => setPromoForm({ ...promoForm, valueInput: e.target.value })}
-                className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm"
               />
             </div>
             <div>
@@ -839,7 +839,7 @@ export function LoyaltyPage() {
                 required
                 value={promoForm.endDate}
                 onChange={(e) => setPromoForm({ ...promoForm, endDate: e.target.value })}
-                className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm"
               />
             </div>
           </div>
@@ -847,13 +847,13 @@ export function LoyaltyPage() {
             <button
               type="button"
               onClick={() => setPromoModal(false)}
-              className="rounded-xl border border-[#303630]/15 px-4 py-2 text-sm"
+              className="rounded-xl border border-brand-text/15 px-4 py-2 text-sm"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-[#244B36] px-4 py-2 text-sm font-semibold text-white"
+              className="rounded-xl bg-brand-primary px-4 py-2 text-sm font-semibold text-white"
             >
               Criar Promoção
             </button>
@@ -875,7 +875,7 @@ export function LoyaltyPage() {
               <select
                 value={ptsType}
                 onChange={(e) => setPtsType(e.target.value as typeof ptsType)}
-                className="w-full rounded-xl border border-[#303630]/15 bg-white px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-brand-text/15 bg-white px-3 py-2 text-sm"
               >
                 <option value="BONUS">Bonificação (+)</option>
                 <option value="RESGATE">Resgate Manual (-)</option>
@@ -889,7 +889,7 @@ export function LoyaltyPage() {
                 required
                 value={ptsDelta}
                 onChange={(e) => setPtsDelta(e.target.value)}
-                className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm tabular-nums"
+                className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm tabular-nums"
               />
             </div>
           </div>
@@ -900,20 +900,20 @@ export function LoyaltyPage() {
               minLength={3}
               value={ptsDesc}
               onChange={(e) => setPtsDesc(e.target.value)}
-              className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm"
             />
           </div>
           <div className="flex justify-end gap-2">
             <button
               type="button"
               onClick={() => setPtsModal(false)}
-              className="rounded-xl border border-[#303630]/15 px-4 py-2 text-sm"
+              className="rounded-xl border border-brand-text/15 px-4 py-2 text-sm"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-[#244B36] px-4 py-2 text-sm font-semibold text-white"
+              className="rounded-xl bg-brand-primary px-4 py-2 text-sm font-semibold text-white"
             >
               Confirmar
             </button>

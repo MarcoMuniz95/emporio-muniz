@@ -35,39 +35,33 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={{ toast }}>
       {children}
-      <div className="no-print fixed right-4 bottom-4 z-50 flex w-full max-w-sm flex-col gap-2 pointer-events-none">
+      <div className="no-print toast-viewport z-50 flex w-full flex-col gap-2 pointer-events-none">
         {items.map((t) => {
-          const styles =
-            t.tone === 'error'
-              ? 'border-[#9E3E33]/30 bg-white text-[#303630]'
-              : t.tone === 'info'
-                ? 'border-[#71865A]/40 bg-white text-[#303630]'
-                : 'border-[#244B36]/30 bg-white text-[#303630]';
           const Icon =
             t.tone === 'error' ? AlertCircle : t.tone === 'info' ? Info : CheckCircle2;
           const iconColor =
             t.tone === 'error'
               ? 'text-[#9E3E33]'
               : t.tone === 'info'
-                ? 'text-[#71865A]'
-                : 'text-[#244B36]';
+                ? 'text-brand-secondary'
+                : 'text-brand-primary';
 
           return (
             <div
               key={t.id}
-              className={`pointer-events-auto flex items-start gap-3 rounded-xl border p-3.5 shadow-lg transition-all ${styles}`}
+              className="surface-overlay pointer-events-auto flex items-start gap-3 rounded-xl bg-white p-3.5 text-brand-text transition-all"
             >
-              <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${iconColor}`} />
-              <div className="flex-1 text-sm">
-                <p className="font-semibold text-[#303630]">{t.title}</p>
-                {t.description && <p className="mt-0.5 text-xs text-[#303630]/75">{t.description}</p>}
+              <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${iconColor}`} strokeWidth={2} absoluteStrokeWidth />
+              <div className="min-w-0 flex-1 text-sm">
+                <p className="font-semibold text-brand-text">{t.title}</p>
+                {t.description && <p className="mt-0.5 text-xs text-brand-text/75">{t.description}</p>}
               </div>
               <button
                 type="button"
                 onClick={() => dismiss(t.id)}
-                className="rounded-md p-1 text-[#303630]/50 hover:bg-[#F1F2EF] hover:text-[#303630]"
+                className="shrink-0 rounded-md p-1 text-brand-text/50 hover:bg-brand-muted hover:text-brand-text"
               >
-                <X className="h-4 w-4" />
+                <X className="h-4 w-4" strokeWidth={2} absoluteStrokeWidth />
               </button>
             </div>
           );

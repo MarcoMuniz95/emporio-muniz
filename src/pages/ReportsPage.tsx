@@ -12,6 +12,7 @@ import {
 } from '@shared/formatters';
 import type { Category, Product, Supplier } from '@shared/types';
 import { useAuth } from '@/contexts/AuthContext';
+import { hexToRgbTuple, useBranding } from '@/contexts/BrandingContext';
 import { apiFetch } from '@/lib/api';
 import { useToast } from '@/components/ToastProvider';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -65,6 +66,7 @@ function formatCell(value: unknown, format?: ReportColumn['format']): string {
 
 export function ReportsPage() {
   const { hasPermission } = useAuth();
+  const { branding } = useBranding();
   const { toast } = useToast();
   const canExport = hasPermission('reports.export');
 
@@ -131,21 +133,32 @@ export function ReportsPage() {
   const exportPdf = () => {
     if (!report) return;
     const doc = new jsPDF({ orientation: report.columns.length > 6 ? 'landscape' : 'portrait' });
+    const primaryRgb = hexToRgbTuple(branding.primaryColor);
+    const textRgb = hexToRgbTuple(branding.textColor);
+    const bgRgb = hexToRgbTuple(branding.backgroundColor);
+    const brandSlug =
+      branding.appName
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '') || 'sistema';
+
     doc.setFontSize(16);
-    doc.setTextColor(36, 75, 54); // #244B36
-    doc.text(`Empório Muniz — ${report.title}`, 14, 16);
+    doc.setTextColor(...primaryRgb);
+    doc.text(`${branding.appName} — ${report.title}`, 14, 16);
 
     doc.setFontSize(10);
-    doc.setTextColor(48, 54, 48);
+    doc.setTextColor(...textRgb);
     doc.text(`${report.subtitle} • Emitido em ${formatDateTimeBR(new Date())}`, 14, 23);
 
     autoTable(doc, {
       startY: 28,
       head: [report.columns.map((c) => c.label)],
       body: report.rows.map((r) => report.columns.map((c) => formatCell(r[c.key], c.format))),
-      headStyles: { fillColor: [36, 75, 54], textColor: 255, fontSize: 8.5 },
+      headStyles: { fillColor: primaryRgb, textColor: 255, fontSize: 8.5 },
       bodyStyles: { fontSize: 8 },
-      alternateRowStyles: { fillColor: [245, 240, 230] },
+      alternateRowStyles: { fillColor: bgRgb },
     });
 
     const finalY = (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 40;
@@ -156,7 +169,7 @@ export function ReportsPage() {
       yOffset += 6;
     }
 
-    doc.save(`emporio-muniz-${report.type}-${today}.pdf`);
+    doc.save(`${brandSlug}-${report.type}-${today}.pdf`);
     toast({ title: 'PDF exportado com sucesso' });
   };
 
@@ -178,7 +191,7 @@ export function ReportsPage() {
               <button
                 type="button"
                 onClick={exportPdf}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#303630]/15 bg-white px-4 py-2 text-xs font-semibold text-[#303630] hover:bg-[#F1F2EF]"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-brand-text/15 bg-white ps-3.5 pe-4 py-2 text-xs font-semibold text-brand-text hover:bg-brand-muted"
               >
                 <FileText className="h-4 w-4 text-red-700" />
                 Exportar PDF
@@ -186,7 +199,7 @@ export function ReportsPage() {
               <button
                 type="button"
                 onClick={exportExcel}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#244B36] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1c3b2a]"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-primary ps-3.5 pe-4 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover"
               >
                 <FileSpreadsheet className="h-4 w-4" />
                 Exportar Excel (.xlsx)
@@ -198,9 +211,9 @@ export function ReportsPage() {
 
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Report Selector */}
-        <div className="rounded-2xl border border-[#303630]/8 bg-white p-4 shadow-xs lg:col-span-3">
-          <p className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[#303630]/70">
-            <BarChart3 className="h-4 w-4 text-[#244B36]" />
+        <div className="surface-card rounded-2xl bg-white p-4 lg:col-span-3">
+          <p className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-brand-text/70">
+            <BarChart3 className="h-4 w-4 text-brand-primary" />
             Modelos de Relatório
           </p>
           <div className="space-y-1">
@@ -209,10 +222,10 @@ export function ReportsPage() {
                 key={rt.id}
                 type="button"
                 onClick={() => setSelectedType(rt.id)}
-                className={`w-full rounded-xl px-3 py-2.5 text-left text-xs font-medium transition ${
+                className={`w-full rounded-xl px-3 py-2.5 text-start text-xs font-medium transition ${
                   selectedType === rt.id
-                    ? 'bg-[#244B36] font-semibold text-white'
-                    : 'text-[#303630] hover:bg-[#F5F0E6]'
+                    ? 'bg-brand-primary font-semibold text-white'
+                    : 'text-brand-text hover:bg-brand-bg'
                 }`}
               >
                 {rt.label}
@@ -223,31 +236,31 @@ export function ReportsPage() {
 
         {/* Filters & Table */}
         <div className="space-y-4 lg:col-span-9">
-          <div className="grid gap-3 rounded-2xl border border-[#303630]/8 bg-white p-4 shadow-xs sm:grid-cols-2 lg:grid-cols-5">
+          <div className="surface-card grid gap-3 rounded-2xl bg-white p-4 sm:grid-cols-2 lg:grid-cols-5">
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-[#303630]/65">Data Inicial</label>
+              <label className="mb-1 block text-[11px] font-medium text-brand-text/65">Data Inicial</label>
               <input
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="w-full rounded-xl border border-[#303630]/15 px-2.5 py-1.5 text-xs"
+                className="w-full rounded-xl border border-brand-text/15 px-2.5 py-1.5 text-xs"
               />
             </div>
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-[#303630]/65">Data Final</label>
+              <label className="mb-1 block text-[11px] font-medium text-brand-text/65">Data Final</label>
               <input
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="w-full rounded-xl border border-[#303630]/15 px-2.5 py-1.5 text-xs"
+                className="w-full rounded-xl border border-brand-text/15 px-2.5 py-1.5 text-xs"
               />
             </div>
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-[#303630]/65">Categoria</label>
+              <label className="mb-1 block text-[11px] font-medium text-brand-text/65">Categoria</label>
               <select
                 value={categoryId}
                 onChange={(e) => setCategoryId(e.target.value)}
-                className="w-full rounded-xl border border-[#303630]/15 bg-white px-2.5 py-1.5 text-xs"
+                className="w-full rounded-xl border border-brand-text/15 bg-white px-2.5 py-1.5 text-xs"
               >
                 <option value="">Todas</option>
                 {categories.map((c) => (
@@ -258,11 +271,11 @@ export function ReportsPage() {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-[#303630]/65">Produto</label>
+              <label className="mb-1 block text-[11px] font-medium text-brand-text/65">Produto</label>
               <select
                 value={productId}
                 onChange={(e) => setProductId(e.target.value)}
-                className="w-full rounded-xl border border-[#303630]/15 bg-white px-2.5 py-1.5 text-xs"
+                className="w-full rounded-xl border border-brand-text/15 bg-white px-2.5 py-1.5 text-xs"
               >
                 <option value="">Todos</option>
                 {products.map((p) => (
@@ -273,11 +286,11 @@ export function ReportsPage() {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-[#303630]/65">Fornecedor</label>
+              <label className="mb-1 block text-[11px] font-medium text-brand-text/65">Fornecedor</label>
               <select
                 value={supplierId}
                 onChange={(e) => setSupplierId(e.target.value)}
-                className="w-full rounded-xl border border-[#303630]/15 bg-white px-2.5 py-1.5 text-xs"
+                className="w-full rounded-xl border border-brand-text/15 bg-white px-2.5 py-1.5 text-xs"
               >
                 <option value="">Todos</option>
                 {suppliers.map((s) => (
@@ -296,30 +309,30 @@ export function ReportsPage() {
                 {report.summary.map((s) => (
                   <div
                     key={s.label}
-                    className="rounded-2xl border border-[#303630]/8 bg-white p-4 shadow-xs"
+                    className="surface-card rounded-2xl bg-white p-4"
                   >
-                    <p className="text-xs text-[#303630]/65">{s.label}</p>
-                    <p className="mt-1 text-xl font-bold text-[#244B36] tabular-nums">{s.value}</p>
+                    <p className="text-xs text-brand-text/65">{s.label}</p>
+                    <p className="mt-1 text-xl font-bold text-brand-primary tabular-nums">{s.value}</p>
                   </div>
                 ))}
               </div>
 
               {/* Report Table */}
-              <div className="overflow-hidden rounded-2xl border border-[#303630]/8 bg-white shadow-xs">
-                <div className="border-b border-[#F1F2EF] px-5 py-4">
-                  <h2 className="text-base font-semibold text-[#303630]">{report.title}</h2>
-                  <p className="text-xs text-[#303630]/60">{report.subtitle}</p>
+              <div className="surface-card overflow-hidden rounded-2xl bg-white">
+                <div className="border-b border-brand-muted px-5 py-4">
+                  <h2 className="text-base font-semibold text-brand-text">{report.title}</h2>
+                  <p className="text-xs text-brand-text/60">{report.subtitle}</p>
                 </div>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-[#F1F2EF]/70 font-semibold uppercase text-[#303630]/75">
+                  <table className="w-full text-start text-xs">
+                    <thead className="bg-brand-muted/70 font-semibold uppercase text-brand-text/75">
                       <tr>
                         {report.columns.map((col) => (
                           <th
                             key={col.key}
                             className={`px-4 py-3 ${
                               col.format === 'currency' || col.format === 'qty' || col.format === 'pct'
-                                ? 'text-right'
+                                ? 'text-end'
                                 : ''
                             }`}
                           >
@@ -328,7 +341,7 @@ export function ReportsPage() {
                         ))}
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#F1F2EF]">
+                    <tbody className="divide-y divide-brand-muted">
                       {loading ? (
                         <tr>
                           <td colSpan={report.columns.length} className="px-4 py-8 text-center">
@@ -339,20 +352,20 @@ export function ReportsPage() {
                         <tr>
                           <td
                             colSpan={report.columns.length}
-                            className="px-4 py-8 text-center text-[#303630]/60"
+                            className="px-4 py-8 text-center text-brand-text/60"
                           >
                             Nenhum registro encontrado para os filtros aplicados.
                           </td>
                         </tr>
                       ) : (
                         report.rows.map((row, rIdx) => (
-                          <tr key={rIdx} className="hover:bg-[#F5F0E6]/40">
+                          <tr key={rIdx} className="hover:bg-brand-bg/40">
                             {report.columns.map((col) => (
                               <td
                                 key={col.key}
                                 className={`px-4 py-2.5 tabular-nums ${
                                   col.format === 'currency' || col.format === 'qty' || col.format === 'pct'
-                                    ? 'text-right font-medium'
+                                    ? 'text-end font-medium'
                                     : ''
                                 }`}
                               >

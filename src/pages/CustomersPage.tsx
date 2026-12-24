@@ -271,7 +271,7 @@ export function CustomersPage() {
             <button
               type="button"
               onClick={openNew}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#244B36] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#1c3b2a]"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-primary ps-3.5 pe-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-brand-primary-hover"
             >
               <Plus className="h-4 w-4" />
               Novo Cliente
@@ -299,15 +299,15 @@ export function CustomersPage() {
                 setBirthdaysOnly(false);
                 setSegmentFilter(item.key);
               }}
-              className={`rounded-2xl border bg-white p-4 text-left shadow-xs transition hover:shadow-sm ${
-                active ? 'border-[#244B36] ring-2 ring-[#244B36]/20' : 'border-[#303630]/8'
+              className={`surface-card-interactive rounded-2xl bg-white p-4 text-start ${
+                active ? '!border-brand-primary ring-2 ring-brand-primary/20' : ''
               }`}
             >
-              <div className="flex items-center justify-between gap-2 text-xs text-[#303630]/65">
+              <div className="flex items-center justify-between gap-2 text-xs text-brand-text/65">
                 <span className="truncate">{item.label}</span>
-                <Icon className="h-4 w-4 shrink-0 text-[#71865A]" />
+                <Icon className="h-4 w-4 shrink-0 text-brand-secondary" />
               </div>
-              <p className="mt-1.5 text-2xl font-bold text-[#303630] tabular-nums">{item.value}</p>
+              <p className="mt-1.5 text-2xl font-bold text-brand-text tabular-nums">{item.value}</p>
             </button>
           );
         })}
@@ -315,10 +315,10 @@ export function CustomersPage() {
         <button
           type="button"
           onClick={() => setBirthdaysOnly((b) => !b)}
-          className={`rounded-2xl border p-4 text-left shadow-xs transition hover:shadow-sm ${
+          className={`rounded-2xl border p-4 text-start shadow-xs transition hover:shadow-sm ${
             birthdaysOnly
-              ? 'border-[#244B36] bg-[#244B36] text-white'
-              : 'border-[#71865A]/30 bg-[#F5F0E6] text-[#244B36]'
+              ? 'border-brand-primary bg-brand-primary text-white'
+              : 'border-brand-secondary/30 bg-brand-bg text-brand-primary'
           }`}
         >
           <div className="flex items-center justify-between gap-2 text-xs opacity-85">
@@ -330,20 +330,20 @@ export function CustomersPage() {
       </div>
 
       {/* Filters */}
-      <div className="grid gap-3 rounded-2xl border border-[#303630]/8 bg-white p-4 shadow-xs sm:grid-cols-3">
+      <div className="surface-card grid items-center gap-3 rounded-2xl bg-white p-4 sm:grid-cols-3">
         <div className="relative sm:col-span-2">
-          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#303630]/40" />
+          <Search className="pointer-events-none absolute top-1/2 start-3 h-4 w-4 -translate-y-1/2 text-brand-text/40" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar cliente por nome, telefone, CPF ou e-mail..."
-            className="w-full rounded-xl border border-[#303630]/15 bg-[#F1F2EF]/40 py-2 pr-3 pl-9 text-sm outline-none focus:border-[#244B36] focus:bg-white"
+            className="w-full rounded-xl border border-brand-text/15 bg-brand-muted/40 py-2 pe-3 ps-9 text-sm outline-none focus:border-brand-primary focus:bg-white"
           />
         </div>
         <select
           value={segmentFilter}
           onChange={(e) => setSegmentFilter(e.target.value)}
-          className="rounded-xl border border-[#303630]/15 bg-white px-3 py-2 text-sm outline-none focus:border-[#244B36]"
+          className="rounded-xl border border-brand-text/15 bg-white px-3 py-2 text-sm outline-none focus:border-brand-primary"
         >
           <option value="ALL">Todas as classificações</option>
           <option value="VIP">VIP</option>
@@ -355,23 +355,23 @@ export function CustomersPage() {
       </div>
 
       {/* Table */}
-      <div className="overflow-hidden rounded-2xl border border-[#303630]/8 bg-white shadow-xs">
+      <div className="surface-card overflow-hidden rounded-2xl bg-white">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs sm:text-sm">
-            <thead className="bg-[#F1F2EF]/60 text-[11px] font-semibold uppercase text-[#303630]/70">
+          <table className="w-full text-start text-xs sm:text-sm">
+            <thead className="bg-brand-muted/60 text-[11px] font-semibold uppercase text-brand-text/70">
               <tr>
                 <th className="px-3 py-3">Cliente</th>
                 <th className="px-3 py-3">Contato</th>
                 <th className="px-3 py-3">Segmento</th>
-                <th className="px-3 py-3 text-right">Compras</th>
-                <th className="px-3 py-3 text-right">Total</th>
-                <th className="px-3 py-3 text-right">Ticket</th>
-                <th className="px-3 py-3 text-right">Pontos</th>
+                <th className="px-3 py-3 text-end">Compras</th>
+                <th className="px-3 py-3 text-end">Total</th>
+                <th className="px-3 py-3 text-end">Ticket</th>
+                <th className="px-3 py-3 text-end">Pontos</th>
                 <th className="px-3 py-3">Última</th>
-                <th className="px-3 py-3 text-right">Ações</th>
+                <th className="px-3 py-3 text-end">Ações</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#F1F2EF]">
+            <tbody className="divide-y divide-brand-muted">
               {loading ? (
                 <tr>
                   <td colSpan={9} className="px-3 py-8 text-center text-xs">
@@ -380,7 +380,7 @@ export function CustomersPage() {
                 </tr>
               ) : customers.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-3 py-8 text-center text-xs text-[#303630]/60">
+                  <td colSpan={9} className="px-3 py-8 text-center text-xs text-brand-text/60">
                     Nenhum cliente encontrado.
                   </td>
                 </tr>
@@ -388,51 +388,51 @@ export function CustomersPage() {
                 customers.map((c) => {
                   const seg = SEGMENT_META[c.segment ?? 'SEM_COMPRAS'];
                   return (
-                    <tr key={c.id} className="hover:bg-[#F5F0E6]/40">
+                    <tr key={c.id} className="hover:bg-brand-bg/40">
                       <td className="px-3 py-2.5">
                         <div className="flex items-center gap-1.5">
-                          <span className="font-semibold text-[#303630]">{c.name}</span>
+                          <span className="font-semibold text-brand-text">{c.name}</span>
                           {c.isDemo && <Badge tone="warning">Demo</Badge>}
                           {c.lgpdConsent && (
                             <span title="Consentimento LGPD registrado">
-                              <ShieldCheck className="h-3.5 w-3.5 text-[#71865A]" />
+                              <ShieldCheck className="h-3.5 w-3.5 text-brand-secondary" />
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-[#303630]/60">
+                        <p className="text-[11px] text-brand-text/60">
                           {c.cpf ? `CPF: ${maskCPF(c.cpf)}` : 'CPF não informado'}
                           {c.birthDate ? ` • Nasc.: ${formatDateBR(c.birthDate)}` : ''}
                         </p>
                       </td>
-                      <td className="px-3 py-2.5 text-xs text-[#303630]/80">
+                      <td className="px-3 py-2.5 text-xs text-brand-text/80">
                         <p className="whitespace-nowrap">{c.phone || '—'}</p>
-                        <p className="text-[11px] text-[#303630]/55">{c.email || ''}</p>
+                        <p className="text-[11px] text-brand-text/55">{c.email || ''}</p>
                       </td>
                       <td className="px-3 py-2.5">
                         <Badge tone={seg.tone}>{seg.label}</Badge>
                       </td>
-                      <td className="px-3 py-2.5 text-right text-xs font-medium tabular-nums">
+                      <td className="px-3 py-2.5 text-end text-xs font-medium tabular-nums">
                         {c.purchaseCount ?? 0}
                       </td>
-                      <td className="px-3 py-2.5 text-right whitespace-nowrap font-semibold tabular-nums text-[#244B36]">
+                      <td className="px-3 py-2.5 text-end whitespace-nowrap font-semibold tabular-nums text-brand-primary">
                         {formatBRL(c.totalSpentCents ?? 0)}
                       </td>
-                      <td className="px-3 py-2.5 text-right whitespace-nowrap text-xs tabular-nums">
+                      <td className="px-3 py-2.5 text-end whitespace-nowrap text-xs tabular-nums">
                         {formatBRL(c.avgTicketCents ?? 0)}
                       </td>
-                      <td className="px-3 py-2.5 text-right">
+                      <td className="px-3 py-2.5 text-end">
                         <Badge tone="olive">{c.loyaltyPoints} pts</Badge>
                       </td>
-                      <td className="px-3 py-2.5 text-xs whitespace-nowrap tabular-nums text-[#303630]/75">
+                      <td className="px-3 py-2.5 text-xs whitespace-nowrap tabular-nums text-brand-text/75">
                         {c.lastPurchaseAt ? formatDateBR(c.lastPurchaseAt) : '—'}
                       </td>
-                      <td className="px-3 py-2.5 text-right">
-                        <div className="inline-flex items-center gap-1">
+                      <td className="px-3 py-2.5 text-end">
+                        <div className="inline-flex items-center gap-2">
                           <button
                             type="button"
                             onClick={() => void openDetail(c.id)}
                             title="Ficha 360° e histórico"
-                            className="rounded-lg p-1.5 text-[#303630]/70 hover:bg-[#F1F2EF] hover:text-[#244B36]"
+                            className="rounded-lg p-2 text-brand-text/70 hover:bg-brand-muted hover:text-brand-primary"
                           >
                             <Eye className="h-4 w-4" />
                           </button>
@@ -441,7 +441,7 @@ export function CustomersPage() {
                               type="button"
                               onClick={() => openEdit(c)}
                               title="Editar cliente"
-                              className="rounded-lg p-1.5 text-[#303630]/70 hover:bg-[#F1F2EF] hover:text-[#244B36]"
+                              className="rounded-lg p-2 text-brand-text/70 hover:bg-brand-muted hover:text-brand-primary"
                             >
                               <Edit3 className="h-4 w-4" />
                             </button>
@@ -467,76 +467,76 @@ export function CustomersPage() {
         <form onSubmit={handleSave} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-medium text-[#303630]/80">Nome Completo *</label>
+              <label className="mb-1 block text-xs font-medium text-brand-text/80">Nome Completo *</label>
               <input
                 required
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
-                className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm outline-none focus:border-[#244B36]"
+                className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm outline-none focus:border-brand-primary"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-[#303630]/80">CPF (Opcional)</label>
+              <label className="mb-1 block text-xs font-medium text-brand-text/80">CPF (Opcional)</label>
               <input
                 value={form.cpf}
                 onChange={(e) => setForm({ ...form, cpf: e.target.value })}
                 placeholder="000.000.000-00"
-                className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm outline-none focus:border-[#244B36]"
+                className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm outline-none focus:border-brand-primary"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-[#303630]/80">Telefone / WhatsApp</label>
+              <label className="mb-1 block text-xs font-medium text-brand-text/80">Telefone / WhatsApp</label>
               <input
                 value={form.phone}
                 onChange={(e) => setForm({ ...form, phone: e.target.value })}
                 placeholder="(11) 99999-9999"
-                className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm outline-none focus:border-[#244B36]"
+                className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm outline-none focus:border-brand-primary"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-[#303630]/80">E-mail</label>
+              <label className="mb-1 block text-xs font-medium text-brand-text/80">E-mail</label>
               <input
                 type="email"
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
-                className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm outline-none focus:border-[#244B36]"
+                className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm outline-none focus:border-brand-primary"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-[#303630]/80">Data de Nascimento</label>
+              <label className="mb-1 block text-xs font-medium text-brand-text/80">Data de Nascimento</label>
               <input
                 type="date"
                 value={form.birthDate}
                 onChange={(e) => setForm({ ...form, birthDate: e.target.value })}
-                className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm outline-none focus:border-[#244B36]"
+                className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm outline-none focus:border-brand-primary"
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-medium text-[#303630]/80">Endereço</label>
+              <label className="mb-1 block text-xs font-medium text-brand-text/80">Endereço</label>
               <input
                 value={form.address}
                 onChange={(e) => setForm({ ...form, address: e.target.value })}
-                className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm outline-none focus:border-[#244B36]"
+                className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm outline-none focus:border-brand-primary"
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-medium text-[#303630]/80">Preferências / Observações</label>
+              <label className="mb-1 block text-xs font-medium text-brand-text/80">Preferências / Observações</label>
               <textarea
                 rows={2}
                 value={form.notes}
                 onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm outline-none focus:border-[#244B36]"
+                className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm outline-none focus:border-brand-primary"
               />
             </div>
           </div>
 
-          <div className="space-y-2 rounded-xl bg-[#F5F0E6] p-3.5 text-xs">
-            <label className="flex cursor-pointer items-center gap-2 font-medium text-[#244B36]">
+          <div className="space-y-2 rounded-xl bg-brand-bg p-3.5 text-xs">
+            <label className="flex cursor-pointer items-center gap-2 font-medium text-brand-primary">
               <input
                 type="checkbox"
                 checked={form.lgpdConsent}
                 onChange={(e) => setForm({ ...form, lgpdConsent: e.target.checked })}
-                className="h-4 w-4 accent-[#244B36]"
+                className="h-4 w-4 accent-brand-primary"
               />
               <span>
                 Cliente consentiu com o tratamento de dados para programa de fidelidade e histórico de compras (LGPD)
@@ -547,7 +547,7 @@ export function CustomersPage() {
                 type="checkbox"
                 checked={form.active}
                 onChange={(e) => setForm({ ...form, active: e.target.checked })}
-                className="h-4 w-4 accent-[#244B36]"
+                className="h-4 w-4 accent-brand-primary"
               />
               <span>Cadastro ativo</span>
             </label>
@@ -557,14 +557,14 @@ export function CustomersPage() {
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="rounded-xl border border-[#303630]/15 px-4 py-2 text-sm font-medium hover:bg-[#F1F2EF]"
+              className="rounded-xl border border-brand-text/15 px-4 py-2 text-sm font-medium hover:bg-brand-muted"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="rounded-xl bg-[#244B36] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1c3b2a]"
+              className="rounded-xl bg-brand-primary px-4 py-2 text-sm font-semibold text-white hover:bg-brand-primary-hover"
             >
               {saving ? 'Salvando...' : 'Salvar Cliente'}
             </button>
@@ -587,20 +587,20 @@ export function CustomersPage() {
         {detail && (
           <div className="space-y-5">
             <div className="grid gap-3 sm:grid-cols-4">
-              <div className="rounded-xl bg-[#F5F0E6] p-3">
-                <p className="text-[11px] text-[#303630]/70">Total Comprado</p>
-                <p className="mt-1 text-lg font-bold text-[#244B36] tabular-nums">
+              <div className="rounded-xl bg-brand-bg p-3">
+                <p className="text-[11px] text-brand-text/70">Total Comprado</p>
+                <p className="mt-1 text-lg font-bold text-brand-primary tabular-nums">
                   {formatBRL(detail.customer.totalSpentCents ?? 0)}
                 </p>
               </div>
-              <div className="rounded-xl bg-[#F1F2EF] p-3">
-                <p className="text-[11px] text-[#303630]/70">Ticket Médio</p>
+              <div className="rounded-xl bg-brand-muted p-3">
+                <p className="text-[11px] text-brand-text/70">Ticket Médio</p>
                 <p className="mt-1 text-lg font-bold tabular-nums">
                   {formatBRL(detail.customer.avgTicketCents ?? 0)}
                 </p>
               </div>
-              <div className="rounded-xl bg-[#F1F2EF] p-3">
-                <p className="text-[11px] text-[#303630]/70">Frequência</p>
+              <div className="rounded-xl bg-brand-muted p-3">
+                <p className="text-[11px] text-brand-text/70">Frequência</p>
                 <p className="mt-1 text-sm font-bold">
                   {detail.customer.purchaseCount ?? 0} compra(s)
                   {detail.customer.avgFrequencyDays
@@ -608,9 +608,9 @@ export function CustomersPage() {
                     : ''}
                 </p>
               </div>
-              <div className="rounded-xl bg-[#F5F0E6] p-3">
-                <p className="text-[11px] text-[#303630]/70">Fidelidade</p>
-                <p className="mt-1 text-lg font-bold text-[#244B36] tabular-nums">
+              <div className="rounded-xl bg-brand-bg p-3">
+                <p className="text-[11px] text-brand-text/70">Fidelidade</p>
+                <p className="mt-1 text-lg font-bold text-brand-primary tabular-nums">
                   {detail.customer.loyaltyPoints} pts
                 </p>
               </div>
@@ -618,20 +618,20 @@ export function CustomersPage() {
 
             {/* Produtos preferidos */}
             <div>
-              <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#303630]/70">
+              <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-brand-text/70">
                 Produtos Preferidos
               </h4>
               {detail.customer.favoriteProducts.length === 0 ? (
-                <p className="text-xs text-[#303630]/60">Ainda sem compras concluídas.</p>
+                <p className="text-xs text-brand-text/60">Ainda sem compras concluídas.</p>
               ) : (
                 <div className="flex flex-wrap gap-2">
                   {detail.customer.favoriteProducts.map((fp) => (
                     <div
                       key={fp.productId}
-                      className="rounded-xl border border-[#303630]/10 bg-white px-3 py-2 text-xs"
+                      className="rounded-xl border border-brand-text/10 bg-white px-3 py-2 text-xs"
                     >
-                      <p className="font-semibold text-[#303630]">{fp.productName}</p>
-                      <p className="text-[#71865A]">
+                      <p className="font-semibold text-brand-text">{fp.productName}</p>
+                      <p className="text-brand-secondary">
                         {formatQty(fp.totalQty)} un/kg • {formatBRL(fp.totalCents)}
                       </p>
                     </div>
@@ -642,24 +642,24 @@ export function CustomersPage() {
 
             {/* Histórico de compras */}
             <div>
-              <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#303630]/70">
+              <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-brand-text/70">
                 Histórico de Compras
               </h4>
-              <div className="max-h-52 overflow-y-auto rounded-xl border border-[#F1F2EF]">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-[#F1F2EF] font-semibold">
+              <div className="max-h-52 overflow-y-auto overscroll-contain rounded-xl border border-brand-muted">
+                <table className="w-full text-start text-xs">
+                  <thead className="bg-brand-muted font-semibold">
                     <tr>
                       <th className="px-3 py-2">Venda</th>
                       <th className="px-3 py-2">Data</th>
                       <th className="px-3 py-2">Pagamento</th>
-                      <th className="px-3 py-2 text-right">Total</th>
+                      <th className="px-3 py-2 text-end">Total</th>
                       <th className="px-3 py-2">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#F1F2EF]">
+                  <tbody className="divide-y divide-brand-muted">
                     {detail.sales.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="px-3 py-4 text-center text-[#303630]/60">
+                        <td colSpan={5} className="px-3 py-4 text-center text-brand-text/60">
                           Sem vendas registradas.
                         </td>
                       </tr>
@@ -669,7 +669,7 @@ export function CustomersPage() {
                           <td className="px-3 py-2 font-mono font-semibold">{s.saleNumber}</td>
                           <td className="px-3 py-2 tabular-nums">{formatDateTimeBR(s.createdAt)}</td>
                           <td className="px-3 py-2">{s.paymentMethod}</td>
-                          <td className="px-3 py-2 text-right font-semibold tabular-nums">
+                          <td className="px-3 py-2 text-end font-semibold tabular-nums">
                             {formatBRL(s.totalCents)}
                           </td>
                           <td className="px-3 py-2">
@@ -687,10 +687,10 @@ export function CustomersPage() {
 
             {/* LGPD Controls */}
             {canLgpd && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#303630]/10 bg-[#F1F2EF]/60 p-3.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-text/10 bg-brand-muted/60 p-3.5 text-xs">
                 <div>
-                  <p className="font-semibold text-[#303630]">Governança e Direitos LGPD (Lei 13.709/2018)</p>
-                  <p className="text-[#303630]/65">
+                  <p className="font-semibold text-brand-text">Governança e Direitos LGPD (Lei 13.709/2018)</p>
+                  <p className="text-brand-text/65">
                     Consentimento: {detail.customer.lgpdConsent ? 'Concedido' : 'Não registrado'}
                   </p>
                 </div>
@@ -698,7 +698,7 @@ export function CustomersPage() {
                   <button
                     type="button"
                     onClick={() => void handleLgpdExport(detail.customer.id)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#303630]/15 bg-white px-3 py-1.5 font-semibold hover:bg-[#F5F0E6]"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-brand-text/15 bg-white px-3 py-1.5 font-semibold hover:bg-brand-bg"
                   >
                     <Download className="h-3.5 w-3.5" />
                     Exportar Dados (JSON)

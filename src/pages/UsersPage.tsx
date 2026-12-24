@@ -168,14 +168,14 @@ export function UsersPage() {
         subtitle="Controle de acesso por perfil (RBAC) e rastreabilidade completa de operações."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex rounded-xl border border-[#303630]/10 bg-white p-1">
+            <div className="surface-card flex flex-wrap gap-1 rounded-xl bg-white p-1">
               {canManageUsers && (
                 <>
                   <button
                     type="button"
                     onClick={() => setTab('usuarios')}
                     className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                      tab === 'usuarios' ? 'bg-[#244B36] text-white' : 'text-[#303630]/75 hover:bg-[#F1F2EF]'
+                      tab === 'usuarios' ? 'bg-brand-primary text-white' : 'text-brand-text/75 hover:bg-brand-muted'
                     }`}
                   >
                     <UserCheck className="h-3.5 w-3.5" />
@@ -185,7 +185,7 @@ export function UsersPage() {
                     type="button"
                     onClick={() => setTab('permissoes')}
                     className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                      tab === 'permissoes' ? 'bg-[#244B36] text-white' : 'text-[#303630]/75 hover:bg-[#F1F2EF]'
+                      tab === 'permissoes' ? 'bg-brand-primary text-white' : 'text-brand-text/75 hover:bg-brand-muted'
                     }`}
                   >
                     <Shield className="h-3.5 w-3.5" />
@@ -198,7 +198,7 @@ export function UsersPage() {
                   type="button"
                   onClick={() => setTab('auditoria')}
                   className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                    tab === 'auditoria' ? 'bg-[#244B36] text-white' : 'text-[#303630]/75 hover:bg-[#F1F2EF]'
+                    tab === 'auditoria' ? 'bg-brand-primary text-white' : 'text-brand-text/75 hover:bg-brand-muted'
                   }`}
                 >
                   <History className="h-3.5 w-3.5" />
@@ -214,7 +214,7 @@ export function UsersPage() {
                   setUserForm({ name: '', email: '', role: 'CAIXA', password: '', active: true });
                   setUserModal(true);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#244B36] px-4 py-2 text-xs font-semibold text-white"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-primary ps-3.5 pe-4 py-2 text-xs font-semibold text-white"
               >
                 <Plus className="h-4 w-4" />
                 Novo Usuário
@@ -225,34 +225,34 @@ export function UsersPage() {
       />
 
       {tab === 'usuarios' && canManageUsers && (
-        <div className="overflow-hidden rounded-2xl border border-[#303630]/8 bg-white shadow-xs">
+        <div className="surface-card overflow-hidden rounded-2xl bg-white">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-[#F1F2EF]/60 text-xs font-semibold uppercase text-[#303630]/70">
+            <table className="w-full text-start text-sm">
+              <thead className="bg-brand-muted/60 text-xs font-semibold uppercase text-brand-text/70">
                 <tr>
                   <th className="px-4 py-3.5">Nome</th>
                   <th className="px-4 py-3.5">E-mail</th>
                   <th className="px-4 py-3.5">Perfil</th>
                   <th className="px-4 py-3.5">Último Acesso</th>
                   <th className="px-4 py-3.5">Status</th>
-                  <th className="px-4 py-3.5 text-right">Editar</th>
+                  <th className="px-4 py-3.5 text-end">Editar</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F1F2EF]">
+              <tbody className="divide-y divide-brand-muted">
                 {users.map((u) => (
-                  <tr key={u.id} className="hover:bg-[#F5F0E6]/40">
-                    <td className="px-4 py-3 font-semibold text-[#303630]">{u.name}</td>
-                    <td className="px-4 py-3 text-xs text-[#303630]/75">{u.email}</td>
+                  <tr key={u.id} className="hover:bg-brand-bg/40">
+                    <td className="px-4 py-3 font-semibold text-brand-text">{u.name}</td>
+                    <td className="px-4 py-3 text-xs text-brand-text/75">{u.email}</td>
                     <td className="px-4 py-3">
                       <Badge tone={u.role === 'ADMIN' ? 'forest' : 'olive'}>{ROLE_LABELS[u.role]}</Badge>
                     </td>
-                    <td className="px-4 py-3 text-xs tabular-nums text-[#303630]/65">
+                    <td className="px-4 py-3 text-xs tabular-nums text-brand-text/65">
                       {u.lastLoginAt ? formatDateTimeBR(u.lastLoginAt) : 'Nunca acessou'}
                     </td>
                     <td className="px-4 py-3">
                       <Badge tone={u.active ? 'forest' : 'danger'}>{u.active ? 'Ativo' : 'Inativo'}</Badge>
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3 text-end">
                       <button
                         type="button"
                         onClick={() => {
@@ -266,7 +266,7 @@ export function UsersPage() {
                           });
                           setUserModal(true);
                         }}
-                        className="rounded-lg p-1.5 text-[#303630]/70 hover:bg-[#F1F2EF] hover:text-[#244B36]"
+                        className="rounded-lg p-1.5 text-brand-text/70 hover:bg-brand-muted hover:text-brand-primary"
                       >
                         <Edit3 className="h-4 w-4" />
                       </button>
@@ -280,8 +280,8 @@ export function UsersPage() {
       )}
 
       {tab === 'permissoes' && canManageUsers && (
-        <div className="space-y-4 rounded-2xl border border-[#303630]/8 bg-white p-6 shadow-xs">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#F1F2EF] pb-4">
+        <div className="surface-card space-y-4 rounded-2xl bg-white p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-brand-muted pb-4">
             <div className="flex flex-wrap gap-2">
               {USER_ROLES.map((r) => (
                 <button
@@ -290,8 +290,8 @@ export function UsersPage() {
                   onClick={() => setSelectedRole(r)}
                   className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
                     selectedRole === r
-                      ? 'bg-[#244B36] text-white'
-                      : 'border border-[#303630]/15 bg-white text-[#303630] hover:bg-[#F5F0E6]'
+                      ? 'bg-brand-primary text-white'
+                      : 'border border-brand-text/15 bg-white text-brand-text hover:bg-brand-bg'
                   }`}
                 >
                   {ROLE_LABELS[r]}
@@ -301,7 +301,7 @@ export function UsersPage() {
             <button
               type="button"
               onClick={handleSavePermissions}
-              className="rounded-xl bg-[#244B36] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1c3b2a]"
+              className="rounded-xl bg-brand-primary px-5 py-2 text-xs font-semibold text-white hover:bg-brand-primary-hover"
             >
               Salvar Permissões ({ROLE_LABELS[selectedRole]})
             </button>
@@ -309,8 +309,8 @@ export function UsersPage() {
 
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {Object.entries(groupedPerms).map(([moduleName, perms]) => (
-              <div key={moduleName} className="rounded-xl border border-[#F1F2EF] bg-[#F1F2EF]/40 p-4">
-                <h3 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-[#244B36]">
+              <div key={moduleName} className="rounded-xl border border-brand-muted bg-brand-muted/40 p-4">
+                <h3 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-brand-primary">
                   {moduleName}
                 </h3>
                 <div className="space-y-2">
@@ -322,7 +322,7 @@ export function UsersPage() {
                     return (
                       <label
                         key={p.key}
-                        className="flex cursor-pointer items-center gap-2 text-xs text-[#303630]"
+                        className="flex cursor-pointer items-center gap-2 text-xs text-brand-text"
                       >
                         <input
                           type="checkbox"
@@ -337,7 +337,7 @@ export function UsersPage() {
                               },
                             }))
                           }
-                          className="h-4 w-4 accent-[#244B36]"
+                          className="h-4 w-4 accent-brand-primary"
                         />
                         <span>{p.label}</span>
                       </label>
@@ -352,20 +352,20 @@ export function UsersPage() {
 
       {tab === 'auditoria' && canViewAudit && (
         <div className="space-y-4">
-          <div className="grid gap-3 rounded-2xl border border-[#303630]/8 bg-white p-4 shadow-xs sm:grid-cols-3">
+          <div className="surface-card grid items-center gap-3 rounded-2xl bg-white p-4 sm:grid-cols-3">
             <div className="relative sm:col-span-2">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#303630]/40" />
+              <Search className="pointer-events-none absolute top-1/2 start-3 h-4 w-4 -translate-y-1/2 text-brand-text/40" />
               <input
                 value={auditSearch}
                 onChange={(e) => setAuditSearch(e.target.value)}
                 placeholder="Buscar por usuário, ação ou detalhes..."
-                className="w-full rounded-xl border border-[#303630]/15 bg-[#F1F2EF]/40 py-2 pr-3 pl-9 text-sm outline-none focus:border-[#244B36] focus:bg-white"
+                className="w-full rounded-xl border border-brand-text/15 bg-brand-muted/40 py-2 pe-3 ps-9 text-sm outline-none focus:border-brand-primary focus:bg-white"
               />
             </div>
             <select
               value={auditModule}
               onChange={(e) => setAuditModule(e.target.value)}
-              className="rounded-xl border border-[#303630]/15 bg-white px-3 py-2 text-sm"
+              className="rounded-xl border border-brand-text/15 bg-white px-3 py-2 text-sm"
             >
               <option value="">Todos os módulos</option>
               {[
@@ -389,10 +389,10 @@ export function UsersPage() {
             </select>
           </div>
 
-          <div className="overflow-hidden rounded-2xl border border-[#303630]/8 bg-white shadow-xs">
+          <div className="surface-card overflow-hidden rounded-2xl bg-white">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-[#F1F2EF]/60 font-semibold uppercase text-[#303630]/70">
+              <table className="w-full text-start text-xs">
+                <thead className="bg-brand-muted/60 font-semibold uppercase text-brand-text/70">
                   <tr>
                     <th className="px-4 py-3">Data / Hora</th>
                     <th className="px-4 py-3">Usuário</th>
@@ -401,16 +401,16 @@ export function UsersPage() {
                     <th className="px-4 py-3">Detalhes</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#F1F2EF]">
+                <tbody className="divide-y divide-brand-muted">
                   {auditLogs.map((log) => (
-                    <tr key={log.id} className="hover:bg-[#F5F0E6]/40">
+                    <tr key={log.id} className="hover:bg-brand-bg/40">
                       <td className="px-4 py-2.5 tabular-nums">{formatDateTimeBR(log.createdAt)}</td>
                       <td className="px-4 py-2.5 font-semibold">{log.userName}</td>
                       <td className="px-4 py-2.5">
                         <Badge tone="olive">{log.module}</Badge>
                       </td>
                       <td className="px-4 py-2.5 font-mono">{log.action}</td>
-                      <td className="max-w-md truncate px-4 py-2.5 text-[#303630]/75">
+                      <td className="max-w-md truncate px-4 py-2.5 text-brand-text/75">
                         {log.details ? JSON.stringify(log.details) : '—'}
                       </td>
                     </tr>
@@ -436,7 +436,7 @@ export function UsersPage() {
               required
               value={userForm.name}
               onChange={(e) => setUserForm({ ...userForm, name: e.target.value })}
-              className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm"
             />
           </div>
           <div>
@@ -446,7 +446,7 @@ export function UsersPage() {
               required
               value={userForm.email}
               onChange={(e) => setUserForm({ ...userForm, email: e.target.value })}
-              className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm"
             />
           </div>
           <div>
@@ -454,7 +454,7 @@ export function UsersPage() {
             <select
               value={userForm.role}
               onChange={(e) => setUserForm({ ...userForm, role: e.target.value as UserRole })}
-              className="w-full rounded-xl border border-[#303630]/15 bg-white px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-brand-text/15 bg-white px-3 py-2 text-sm"
             >
               {USER_ROLES.map((r) => (
                 <option key={r} value={r}>
@@ -473,7 +473,7 @@ export function UsersPage() {
               minLength={userForm.id ? undefined : 6}
               value={userForm.password}
               onChange={(e) => setUserForm({ ...userForm, password: e.target.value })}
-              className="w-full rounded-xl border border-[#303630]/15 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm"
             />
           </div>
           <label className="flex cursor-pointer items-center gap-2 text-sm">
@@ -481,7 +481,7 @@ export function UsersPage() {
               type="checkbox"
               checked={userForm.active}
               onChange={(e) => setUserForm({ ...userForm, active: e.target.checked })}
-              className="h-4 w-4 accent-[#244B36]"
+              className="h-4 w-4 accent-brand-primary"
             />
             <span>Usuário ativo</span>
           </label>
@@ -489,14 +489,14 @@ export function UsersPage() {
             <button
               type="button"
               onClick={() => setUserModal(false)}
-              className="rounded-xl border border-[#303630]/15 px-4 py-2 text-sm"
+              className="rounded-xl border border-brand-text/15 px-4 py-2 text-sm"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={savingUser}
-              className="rounded-xl bg-[#244B36] px-4 py-2 text-sm font-semibold text-white"
+              className="rounded-xl bg-brand-primary px-4 py-2 text-sm font-semibold text-white"
             >
               {savingUser ? 'Salvando...' : 'Salvar Usuário'}
             </button>

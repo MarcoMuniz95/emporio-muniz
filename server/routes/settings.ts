@@ -1,12 +1,33 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import { Router } from 'express';
 import { z } from 'zod';
+import { DEFAULT_BRANDING } from '../../shared/constants.js';
+import type { BrandingConfig } from '../../shared/types.js';
 import { getDb, withTransaction } from '../db/connection.js';
 import { clearDemoData, seedDemoDataIfNeeded } from '../db/seed.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { logAudit } from '../utils/audit.js';
-import { getClientIp, parseBody } from '../utils/http.js';
+import { getClientIp, HttpError, parseBody } from '../utils/http.js';
 
 export const settingsRouter = Router();
+
+export function getBrandingConfig(): BrandingConfig {
+  const db = getDb();
+  const row = db.prepare("SELECT value_json FROM system_settings WHERE key = 'branding'").get() as
+    | { value_json: string }
+    | undefined;
+  if (!row) return { ...DEFAULT_BRANDING };
+  return { ...DEFAULT_BRANDING, ...(JSON.parse(row.value_json) as Partial<BrandingConfig>) };
+}
+
+// Public read-only endpoint so Login screen & page title load brand identity before authentication
+settingsRouter.get('/public-branding', (_req, res) => {
+  res.json({ branding: getBrandingConfig() });
+});
+
+// All remaining settings endpoints require authentication
 settingsRouter.use(requireAuth);
 
 export function getSettingsPayload() {
@@ -22,6 +43,7 @@ export function getSettingsPayload() {
   const demoCustomers = (db.prepare('SELECT COUNT(*) as c FROM customers WHERE is_demo = 1').get() as { c: number }).c;
 
   return {
+    branding: { ...DEFAULT_BRANDING, ...(map.get('branding') ?? {}) },
     storeProfile: map.get('store_profile'),
     alertsConfig: map.get('alerts_config'),
     paymentMethods: map.get('payment_methods'),
@@ -35,7 +57,23 @@ export function getSettingsPayload() {
   };
 }
 
+const hexColor = z.string().trim().regex(/^#[0-9A-Fa-f]{6}$/, 'Cor hexadecimal inválida (use #RRGGBB).');
+
 const settingsUpdateSchema = z.object({
+  branding: z
+    .object({
+      appName: z.string().trim().min(2, 'Informe o nome da marca/empresa.').max(60),
+      tagline: z.string().trim().max(60).optional().default('ERP & CRM'),
+      loginDescription: z.string().trim().max(240).optional().default(''),
+      logoUrl: z.string().trim().max(500).nullable().optional().default(null),
+      primaryColor: hexColor,
+      secondaryColor: hexColor,
+      backgroundColor: hexColor,
+      surfaceColor: hexColor.optional().default('#FFFFFF'),
+      mutedColor: hexColor.optional().default('#F1F2EF'),
+      textColor: hexColor,
+    })
+    .optional(),
   storeProfile: z
     .object({
       name: z.string().trim().min(2),
@@ -78,6 +116,33 @@ const settingsUpdateSchema = z.object({
     .optional(),
 });
 
+const uploadLogoSchema = z.object({
+  filename: z.string().min(1),
+  dataUrl: z.string().startsWith('data:image/'),
+});
+
+settingsRouter.post('/upload-logo', requirePermission('settings.manage'), (req, res) => {
+  const { dataUrl } = parseBody(uploadLogoSchema, req.body);
+  const match = dataUrl.match(/^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=]+)$/);
+  if (!match) {
+    throw new HttpError(400, 'Formato inválido para logo. Utilize PNG, JPG ou WEBP.');
+  }
+  const ext = match[1] === 'jpeg' ? 'jpg' : match[1];
+  const buffer = Buffer.from(match[2], 'base64');
+  if (buffer.length > 2 * 1024 * 1024) {
+    throw new HttpError(400, 'A imagem do logo deve ter no máximo 2 MB.');
+  }
+
+  const uploadsDir = path.resolve(process.cwd(), 'uploads');
+  if (!fs.existsSync(uploadsDir)) {
+    fs.mkdirSync(uploadsDir, { recursive: true });
+  }
+  const fileName = `logo-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${ext}`;
+  fs.writeFileSync(path.join(uploadsDir, fileName), buffer);
+
+  res.json({ url: `/uploads/${fileName}` });
+});
+
 settingsRouter.get('/', (_req, res) => {
   res.json(getSettingsPayload());
 });
@@ -93,6 +158,9 @@ settingsRouter.put('/', requirePermission('settings.manage'), (req, res) => {
       ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at, updated_by = excluded.updated_by
     `);
 
+    if (data.branding) {
+      upsert.run('branding', JSON.stringify(data.branding), now, req.user!.id);
+    }
     if (data.storeProfile) {
       upsert.run('store_profile', JSON.stringify(data.storeProfile), now, req.user!.id);
     }

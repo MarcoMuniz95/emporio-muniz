@@ -163,6 +163,19 @@ export interface AlertsConfig {
   inactiveCustomerDays: number;
 }
 
+export interface BrandingConfig {
+  appName: string;
+  tagline: string;
+  loginDescription: string;
+  logoUrl: string | null;
+  primaryColor: string;
+  secondaryColor: string;
+  backgroundColor: string;
+  surfaceColor: string;
+  mutedColor: string;
+  textColor: string;
+}
+
 export interface StoreProfile {
   name: string;
   tradeName: string;
@@ -174,6 +187,7 @@ export interface StoreProfile {
 }
 
 export interface SystemSettingsPayload {
+  branding: BrandingConfig;
   storeProfile: StoreProfile;
   alertsConfig: AlertsConfig;
   paymentMethods: PaymentMethodConfig[];

@@ -127,3 +127,70 @@ export const DEFAULT_PAYMENT_METHODS = [
   { id: 'vr', name: 'Vale Alimentação / Refeição', type: 'OUTRO', enabled: true, feePct: 3.5, settlementDays: 30 },
   { id: 'crediario', name: 'Crediário / A Prazo', type: 'PRAZO', enabled: true, feePct: 0, settlementDays: 15 },
 ];
+
+export const DEFAULT_BRANDING = {
+  appName: 'Empório Muniz',
+  tagline: 'ERP & CRM Gourmet',
+  loginDescription:
+    'Plataforma integrada de gestão ERP & CRM para empórios, adegas e mercearias artesanais.',
+  logoUrl: null as string | null,
+  primaryColor: '#244B36',
+  secondaryColor: '#71865A',
+  backgroundColor: '#F5F0E6',
+  surfaceColor: '#FFFFFF',
+  mutedColor: '#F1F2EF',
+  textColor: '#303630',
+};
+
+export const BRAND_THEME_PRESETS = [
+  {
+    id: 'emporio-classico',
+    name: 'Empório Clássico',
+    primaryColor: '#244B36',
+    secondaryColor: '#71865A',
+    backgroundColor: '#F5F0E6',
+    surfaceColor: '#FFFFFF',
+    mutedColor: '#F1F2EF',
+    textColor: '#303630',
+  },
+  {
+    id: 'adega-bistro',
+    name: 'Adega & Bistrô',
+    primaryColor: '#5C1D2E',
+    secondaryColor: '#9C6B4E',
+    backgroundColor: '#FAF5F0',
+    surfaceColor: '#FFFFFF',
+    mutedColor: '#F3ECE6',
+    textColor: '#2D2426',
+  },
+  {
+    id: 'cafe-torrefacao',
+    name: 'Café & Torrefação',
+    primaryColor: '#3E2723',
+    secondaryColor: '#A1683A',
+    backgroundColor: '#F7F1E8',
+    surfaceColor: '#FFFFFF',
+    mutedColor: '#EFE8DF',
+    textColor: '#2B211E',
+  },
+  {
+    id: 'mercado-organico',
+    name: 'Mercado Orgânico',
+    primaryColor: '#1E4D3B',
+    secondaryColor: '#4E9F6E',
+    backgroundColor: '#F2F7F4',
+    surfaceColor: '#FFFFFF',
+    mutedColor: '#E9F1EC',
+    textColor: '#1F2D27',
+  },
+  {
+    id: 'corporativo-azul',
+    name: 'Corporativo Navy',
+    primaryColor: '#1E3A5F',
+    secondaryColor: '#4A7C9B',
+    backgroundColor: '#F4F6F8',
+    surfaceColor: '#FFFFFF',
+    mutedColor: '#EBF0F4',
+    textColor: '#1F2933',
+  },
+] as const;

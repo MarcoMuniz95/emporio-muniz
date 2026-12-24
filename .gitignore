@@ -8,3 +8,6 @@ uploads/*
 !uploads/.gitkeep
 .env
 *.log
+.agents/
+.claude/
+skills-lock.json

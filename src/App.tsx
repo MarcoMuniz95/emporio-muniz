@@ -2,6 +2,7 @@ import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import type { PermissionKey } from '@shared/constants';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
+import { BrandingProvider, useBranding } from '@/contexts/BrandingContext';
 import { ToastProvider } from '@/components/ToastProvider';
 import { AppLayout } from '@/components/AppLayout';
 import { LoginPage } from '@/pages/LoginPage';
@@ -22,7 +23,7 @@ const SettingsPage = lazy(() => import('@/pages/SettingsPage').then((m) => ({ de
 
 function PageLoader() {
   return (
-    <div className="flex h-64 items-center justify-center text-sm font-medium text-[#244B36]">
+    <div className="flex h-64 items-center justify-center text-sm font-medium text-brand-primary">
       Carregando módulo...
     </div>
   );
@@ -36,11 +37,12 @@ function ProtectedRoute({
   children: React.ReactNode;
 }) {
   const { user, loading, hasPermission } = useAuth();
+  const { branding } = useBranding();
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F5F0E6] text-sm font-medium text-[#244B36]">
-        Carregando Empório Muniz...
+      <div className="flex min-h-dvh items-center justify-center bg-brand-bg text-sm font-medium text-brand-primary">
+        Carregando {branding.appName}...
       </div>
     );
   }
@@ -57,7 +59,7 @@ function ProtectedRoute({
       return (
         <div className="rounded-2xl border border-red-200 bg-white p-8 text-center shadow-xs">
           <h2 className="text-lg font-bold text-red-800">Acesso Restrito</h2>
-          <p className="mt-1 text-sm text-[#303630]/75">
+          <p className="mt-1 text-sm text-brand-text/75">
             Seu perfil de usuário não possui permissão para acessar este módulo.
           </p>
         </div>
@@ -78,8 +80,9 @@ function PublicOnlyLogin() {
 export function App() {
   return (
     <BrowserRouter>
-      <AuthProvider>
-        <ToastProvider>
+      <BrandingProvider>
+        <AuthProvider>
+          <ToastProvider>
           <Routes>
             <Route path="/login" element={<PublicOnlyLogin />} />
 
@@ -198,8 +201,9 @@ export function App() {
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
-        </ToastProvider>
-      </AuthProvider>
+          </ToastProvider>
+        </AuthProvider>
+      </BrandingProvider>
     </BrowserRouter>
   );
 }

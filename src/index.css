@@ -1,20 +1,126 @@
 @import "tailwindcss";
 
+@theme inline {
+  --color-brand-primary: var(--brand-primary);
+  --color-brand-primary-hover: var(--brand-primary-hover);
+  --color-brand-secondary: var(--brand-secondary);
+  --color-brand-secondary-hover: var(--brand-secondary-hover);
+  --color-brand-bg: var(--brand-bg);
+  --color-brand-surface: var(--brand-surface);
+  --color-brand-muted: var(--brand-muted);
+  --color-brand-text: var(--brand-text);
+}
+
 @layer base {
   :root {
-    --color-forest: #244B36;
-    --color-olive: #71865A;
-    --color-beige: #F5F0E6;
-    --color-white: #FFFFFF;
-    --color-gray: #F1F2EF;
-    --color-graphite: #303630;
+    --header-height: 4rem;
+    --brand-primary: #244B36;
+    --brand-primary-hover: #1C3B2A;
+    --brand-secondary: #71865A;
+    --brand-secondary-hover: #5E714A;
+    --brand-bg: #F5F0E6;
+    --brand-surface: #FFFFFF;
+    --brand-muted: #F1F2EF;
+    --brand-text: #303630;
+
+    /* better-ui exact shadow recipes (light mode) */
+    --shadow-border:
+      0px 0px 0px 1px oklch(0 0 0 / 0.06),
+      0px 1px 2px -1px oklch(0 0 0 / 0.06),
+      0px 2px 4px 0px oklch(0 0 0 / 0.04);
+    --shadow-border-hover:
+      0px 0px 0px 1px oklch(0 0 0 / 0.08),
+      0px 1px 2px -1px oklch(0 0 0 / 0.08),
+      0px 2px 4px 0px oklch(0 0 0 / 0.06);
+    --shadow-overlay:
+      0px 0px 0px 1px oklch(0 0 0 / 0.08),
+      0px 8px 20px -4px oklch(0 0 0 / 0.12),
+      0px 20px 38px -8px oklch(0 0 0 / 0.14);
+    --image-outline: oklch(0 0 0 / 0.1);
+  }
+
+  /* better-layout: sticky header never covers focused elements or anchor targets */
+  html {
+    scroll-padding-block-start: calc(var(--header-height) + 1rem);
   }
 
   body {
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
-    background-color: #F5F0E6;
-    color: #303630;
+    background-color: var(--brand-bg);
+    color: var(--brand-text);
   }
+
+  /* Prevent default mobile gray tap flash over custom pressed/active states */
+  button,
+  a,
+  [role="button"] {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* better-ui: non-scaling icon strokes matching adjacent text weight */
+  svg.lucide * {
+    vector-effect: non-scaling-stroke;
+  }
+
+  svg.lucide {
+    stroke-width: 1.5;
+  }
+
+  .font-medium svg.lucide,
+  .font-semibold svg.lucide {
+    stroke-width: 2;
+  }
+
+  .font-bold svg.lucide {
+    stroke-width: 2.5;
+  }
+}
+
+/* better-ui elevated surfaces with forced-colors transparent border safeguard */
+.surface-card {
+  border: 1px solid transparent;
+  box-shadow: var(--shadow-border);
+}
+
+.surface-card-interactive {
+  border: 1px solid transparent;
+  box-shadow: var(--shadow-border);
+  transition-property: box-shadow, border-color, background-color;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
+}
+
+@media (hover: hover) {
+  .surface-card-interactive:hover {
+    box-shadow: var(--shadow-border-hover);
+  }
+}
+
+.surface-overlay {
+  border: 1px solid transparent;
+  box-shadow: var(--shadow-overlay);
+}
+
+.content-image {
+  outline: 1px solid var(--image-outline);
+  outline-offset: -1px;
+}
+
+/* better-layout: safe-area-aware floating toast stack with RTL override */
+.toast-viewport {
+  position: fixed;
+  right: calc(1rem + env(safe-area-inset-right));
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  max-width: min(24rem, calc(100% - 2rem));
+}
+
+[dir="rtl"] .toast-viewport {
+  right: auto;
+  left: calc(1rem + env(safe-area-inset-left));
+}
+
+.safe-pb {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
 }
 
 .font-display {
@@ -31,14 +137,16 @@
   height: 7px;
 }
 ::-webkit-scrollbar-track {
-  background: #F1F2EF;
+  background: var(--brand-muted);
 }
 ::-webkit-scrollbar-thumb {
   background: #B8C0B4;
   border-radius: 9999px;
 }
-::-webkit-scrollbar-thumb:hover {
-  background: #71865A;
+@media (hover: hover) {
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--brand-secondary);
+  }
 }
 
 @media print {

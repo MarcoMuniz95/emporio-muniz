@@ -31,7 +31,7 @@ export function ConfirmDialog({
             type="button"
             onClick={onClose}
             disabled={loading}
-            className="rounded-xl border border-[#303630]/15 bg-white px-4 py-2 text-sm font-medium text-[#303630] hover:bg-[#F1F2EF]"
+            className="rounded-xl border border-brand-text/15 bg-white px-4 py-2 text-sm font-medium text-brand-text hover:bg-brand-muted"
           >
             Cancelar
           </button>
@@ -42,7 +42,7 @@ export function ConfirmDialog({
             className={`rounded-xl px-4 py-2 text-sm font-semibold text-white transition disabled:opacity-50 ${
               tone === 'danger'
                 ? 'bg-red-700 hover:bg-red-800'
-                : 'bg-[#244B36] hover:bg-[#1c3b2a]'
+                : 'bg-brand-primary hover:bg-brand-primary-hover'
             }`}
           >
             {loading ? 'Processando...' : confirmLabel}
@@ -50,7 +50,7 @@ export function ConfirmDialog({
         </>
       }
     >
-      <p className="text-sm leading-relaxed text-[#303630]/85">{description}</p>
+      <p className="text-sm leading-relaxed text-brand-text/85">{description}</p>
     </Modal>
   );
 }
