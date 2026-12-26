@@ -1,10 +1,14 @@
-import { bootstrapDatabase, createApp } from './app.js';
+import { bootstrapDatabase, startNodeServer } from './nodeServer.js';
 
 const PORT = Number(process.env.PORT) || 3001;
 
-bootstrapDatabase({ seedDemo: true });
-const app = createApp();
+async function main() {
+  await bootstrapDatabase({ seedDemo: true });
+  startNodeServer(PORT);
+  console.log(`[Empório Muniz API] Servidor local ativo em http://localhost:${PORT}`);
+}
 
-app.listen(PORT, () => {
-  console.log(`[Empório Muniz API] Servidor ativo em http://localhost:${PORT}`);
+main().catch((err) => {
+  console.error('[Empório Muniz API] Falha ao iniciar servidor:', err);
+  process.exit(1);
 });

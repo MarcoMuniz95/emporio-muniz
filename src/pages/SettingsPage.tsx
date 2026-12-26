@@ -3,6 +3,7 @@ import {
   Bell,
   CreditCard,
   Database,
+  KeyRound,
   Palette,
   Plus,
   RotateCcw,
@@ -24,6 +25,7 @@ import { useBranding } from '@/contexts/BrandingContext';
 import { useToast } from '@/components/ToastProvider';
 import { Badge } from '@/components/ui/Badge';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Modal } from '@/components/ui/Modal';
 import { PageHeader } from '@/components/ui/PageHeader';
 
 export function SettingsPage() {
@@ -60,6 +62,12 @@ export function SettingsPage() {
 
   const [clearDemoConfirm, setClearDemoConfirm] = useState(false);
   const [seedDemoConfirm, setSeedDemoConfirm] = useState(false);
+
+  // Change own password modal
+  const [pwModalOpen, setPwModalOpen] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [savingPw, setSavingPw] = useState(false);
 
   const loadSettings = useCallback(async () => {
     setLoading(true);
@@ -212,6 +220,29 @@ export function SettingsPage() {
     }
   };
 
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingPw(true);
+    try {
+      await apiFetch('/api/auth/change-password', {
+        method: 'POST',
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      toast({ title: 'Senha alterada com sucesso' });
+      setPwModalOpen(false);
+      setCurrentPassword('');
+      setNewPassword('');
+    } catch (err) {
+      toast({
+        tone: 'error',
+        title: 'Não foi possível alterar a senha',
+        description: err instanceof Error ? err.message : undefined,
+      });
+    } finally {
+      setSavingPw(false);
+    }
+  };
+
   if (loading) {
     return <div className="py-12 text-center text-sm text-brand-text/60">Carregando configurações...</div>;
   }
@@ -220,7 +251,17 @@ export function SettingsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Configurações do Sistema"
-        subtitle="Dados do estabelecimento, alertas operacionais, formas de pagamento e dados de demonstração."
+        subtitle="Dados do estabelecimento, alertas operacionais, formas de pagamento, senha e dados de demonstração."
+        actions={
+          <button
+            type="button"
+            onClick={() => setPwModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-brand-text/15 bg-white ps-3.5 pe-4 py-2 text-xs font-semibold text-brand-text shadow-2xs transition hover:bg-brand-muted"
+          >
+            <KeyRound className="h-3.5 w-3.5 text-brand-primary" />
+            Alterar Minha Senha
+          </button>
+        }
       />
 
       <form onSubmit={handleSave} className="space-y-6">
@@ -734,6 +775,54 @@ export function SettingsPage() {
         confirmLabel="Carregar Demo"
         tone="forest"
       />
+      <Modal
+        open={pwModalOpen}
+        onClose={() => setPwModalOpen(false)}
+        title="Alterar Minha Senha"
+        maxWidth="max-w-md"
+      >
+        <form onSubmit={handleChangePassword} className="space-y-4">
+          <div>
+            <label className="mb-1 block text-xs font-medium text-brand-text/80">Senha Atual</label>
+            <input
+              type="password"
+              required
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm outline-none focus:border-brand-primary"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-brand-text/80">
+              Nova Senha (mín. 6 caracteres)
+            </label>
+            <input
+              type="password"
+              required
+              minLength={6}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm outline-none focus:border-brand-primary"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setPwModalOpen(false)}
+              className="rounded-xl border border-brand-text/15 px-4 py-2 text-sm font-medium text-brand-text hover:bg-brand-muted"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={savingPw}
+              className="rounded-xl bg-brand-primary px-4 py-2 text-sm font-semibold text-white hover:bg-brand-primary-hover disabled:opacity-50"
+            >
+              {savingPw ? 'Salvando...' : 'Atualizar Senha'}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

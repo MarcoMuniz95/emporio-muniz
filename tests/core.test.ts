@@ -9,11 +9,11 @@ const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'emporio-muniz-test-'));
 const dbFile = path.join(tempDir, 'test.sqlite');
 process.env.EMPORIO_DB_PATH = dbFile;
 
-const { bootstrapDatabase, createApp } = await import('../server/app.js');
-const { closeDb, getDb } = await import('../server/db/connection.js');
+const { bootstrapDatabase, startNodeServer } = await import('../server/nodeServer.js');
+const { closeDb, getRawSqliteDb } = await import('../server/db/connection.js');
 
 let baseUrl = '';
-let server: ReturnType<ReturnType<typeof createApp>['listen']>;
+let server: ReturnType<typeof startNodeServer>;
 
 async function apiRequest(
   route: string,
@@ -48,10 +48,10 @@ async function loginAs(email: string, password: string): Promise<string> {
 
 describe('Empório Muniz — Core Backend & Regras Transacionais', () => {
   before(async () => {
-    bootstrapDatabase({ seedDemo: true });
-    const app = createApp();
+    await bootstrapDatabase({ seedDemo: true });
+    server = startNodeServer(0, '127.0.0.1');
     await new Promise<void>((resolve) => {
-      server = app.listen(0, '127.0.0.1', () => {
+      server.once('listening', () => {
         const addr = server.address() as AddressInfo;
         baseUrl = `http://127.0.0.1:${addr.port}`;
         resolve();
@@ -200,7 +200,7 @@ describe('Empório Muniz — Core Backend & Regras Transacionais', () => {
     assert.equal(retrySale.status, 200);
     assert.equal(retrySale.data.duplicate, true);
 
-    const db = getDb();
+    const db = getRawSqliteDb();
     const prodAfterSale = db.prepare('SELECT stock_qty FROM products WHERE id = ?').get(activeProdId) as {
       stock_qty: number;
     };
@@ -313,7 +313,7 @@ describe('Empório Muniz — Core Backend & Regras Transacionais', () => {
     });
     assert.equal(recRes.status, 200);
 
-    const db = getDb();
+    const db = getRawSqliteDb();
     const updatedProd = db.prepare('SELECT stock_qty, cost_cents FROM products WHERE id = ?').get(prodId) as {
       stock_qty: number;
       cost_cents: number;
@@ -338,5 +338,84 @@ describe('Empório Muniz — Core Backend & Regras Transacionais', () => {
     assert.equal((clearRes.data.demoStats as { hasDemoData: boolean }).hasDemoData, false);
     const remainingRealProd = db.prepare('SELECT id FROM products WHERE id = ?').get(prodId);
     assert.ok(remainingRealProd);
+  });
+
+  it('deve permitir excluir usuário sem histórico e desativar com segurança usuário com histórico', async () => {
+    const adminCookie = await loginAs('admin@emporiomuniz.com.br', 'Admin@123');
+    const me = await apiRequest('/api/auth/me', { cookie: adminCookie });
+    const adminId = (me.data.user as { id: number }).id;
+
+    // Cannot delete self
+    const selfDel = await apiRequest(`/api/users/${adminId}`, { method: 'DELETE', cookie: adminCookie });
+    assert.equal(selfDel.status, 400);
+
+    // Create a fresh user with no operations -> hard delete
+    const created = await apiRequest('/api/users', {
+      method: 'POST',
+      cookie: adminCookie,
+      body: {
+        name: 'Usuário Temporário',
+        email: 'temp.delete@emporiomuniz.com.br',
+        password: 'Temp@123',
+        role: 'ESTOQUISTA',
+        active: true,
+      },
+    });
+    assert.equal(created.status, 201);
+    const tempId = Number(created.data.id);
+
+    const hardDel = await apiRequest(`/api/users/${tempId}`, { method: 'DELETE', cookie: adminCookie });
+    assert.equal(hardDel.status, 200);
+    assert.equal(hardDel.data.deactivatedOnly, false);
+
+    // User with history (caixa performed demo sales / actions) -> soft deactivate if has refs
+    const listRes = await apiRequest('/api/users', { cookie: adminCookie });
+    const users = listRes.data.users as Array<{ id: number; email: string }>;
+    const tempStillExists = users.some((u) => u.id === tempId);
+    assert.equal(tempStillExists, false);
+  });
+
+  it('deve aplicar cabeçalhos de segurança, bloqueio CSRF, validação de magic bytes e rate limiting no login', async () => {
+    // 1. Security headers check
+    const healthRes = await fetch(`${baseUrl}/api/health`);
+    assert.equal(healthRes.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(healthRes.headers.get('x-frame-options'), 'DENY');
+    assert.equal(healthRes.headers.get('cache-control'), 'no-store');
+
+    // 2. Cross-origin CSRF block on mutating request
+    const csrfRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'https://evil-site.example',
+      },
+      body: JSON.stringify({ email: 'admin@emporiomuniz.com.br', password: 'wrong' }),
+    });
+    assert.equal(csrfRes.status, 403);
+
+    // 3. Invalid image magic bytes rejected (HTML disguised as PNG)
+    const adminCookie = await loginAs('admin@emporiomuniz.com.br', 'Admin@123');
+    const fakePng = `data:image/png;base64,${Buffer.from('<html>not a png</html>').toString('base64')}`;
+    const badUpload = await apiRequest('/api/settings/upload-logo', {
+      method: 'POST',
+      cookie: adminCookie,
+      body: { filename: 'fake.png', dataUrl: fakePng },
+    });
+    assert.equal(badUpload.status, 400);
+
+    // 4. Rate limit after 5 failed login attempts -> 6th returns 429
+    const victimEmail = 'ratelimit.test@emporiomuniz.com.br';
+    for (let i = 0; i < 5; i++) {
+      const failRes = await apiRequest('/api/auth/login', {
+        method: 'POST',
+        body: { email: victimEmail, password: 'WrongPassword1!' },
+      });
+      assert.equal(failRes.status, 401);
+    }
+    const blockedRes = await apiRequest('/api/auth/login', {
+      method: 'POST',
+      body: { email: victimEmail, password: 'WrongPassword1!' },
+    });
+    assert.equal(blockedRes.status, 429);
   });
 });

@@ -1,15 +1,15 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Award,
   BarChart3,
+  Bell,
   Boxes,
   CalendarClock,
   ChevronLeft,
   ChevronRight,
   CreditCard,
   Info,
-  KeyRound,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -28,8 +28,7 @@ import type { SystemSettingsPayload } from '@shared/types';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBranding } from '@/contexts/BrandingContext';
-import { useToast } from '@/components/ToastProvider';
-import { Modal } from '@/components/ui/Modal';
+import { AlertsDrawer, type SidebarAlertsData } from '@/components/AlertsDrawer';
 
 interface NavItem {
   to: string;
@@ -78,7 +77,6 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
 export function AppLayout() {
   const { user, logout, hasPermission } = useAuth();
   const { branding } = useBranding();
-  const { toast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -86,12 +84,26 @@ export function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [hasDemoData, setHasDemoData] = useState(false);
   const [clockText, setClockText] = useState('');
+  const [alertsOpen, setAlertsOpen] = useState(false);
+  const [alertsLoading, setAlertsLoading] = useState(false);
+  const [alerts, setAlerts] = useState<SidebarAlertsData>({
+    lowStock: [],
+    expiringBatches: [],
+    dueFinancials: [],
+    birthdayCustomers: [],
+  });
 
-  // Change own password modal
-  const [pwModalOpen, setPwModalOpen] = useState(false);
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [savingPw, setSavingPw] = useState(false);
+  const loadAlerts = useCallback(async () => {
+    setAlertsLoading(true);
+    try {
+      const res = await apiFetch<{ alerts: SidebarAlertsData }>('/api/dashboard/alerts');
+      setAlerts(res.alerts);
+    } catch {
+      // ignore if user session expired
+    } finally {
+      setAlertsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     setMobileOpen(false);
@@ -123,7 +135,14 @@ export function AppLayout() {
       .catch(() => {
         // ignore if settings unavailable
       });
-  }, [location.pathname]);
+    void loadAlerts();
+  }, [location.pathname, loadAlerts]);
+
+  const operationalAlertCount =
+    alerts.lowStock.length + alerts.expiringBatches.length + alerts.dueFinancials.length;
+  const hasCriticalAlert =
+    alerts.expiringBatches.some((b) => b.daysUntilExpiry < 0 || b.daysUntilExpiry <= 3) ||
+    alerts.dueFinancials.some((f) => f.isOverdue);
 
   const visibleGroups = useMemo(() => {
     return NAV_GROUPS.map((g) => ({
@@ -139,29 +158,6 @@ export function AppLayout() {
   const handleLogout = async () => {
     await logout();
     navigate('/login');
-  };
-
-  const handleChangePassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSavingPw(true);
-    try {
-      await apiFetch('/api/auth/change-password', {
-        method: 'POST',
-        body: JSON.stringify({ currentPassword, newPassword }),
-      });
-      toast({ title: 'Senha alterada com sucesso' });
-      setPwModalOpen(false);
-      setCurrentPassword('');
-      setNewPassword('');
-    } catch (err) {
-      toast({
-        tone: 'error',
-        title: 'Não foi possível alterar a senha',
-        description: err instanceof Error ? err.message : undefined,
-      });
-    } finally {
-      setSavingPw(false);
-    }
   };
 
   const SidebarContent = (
@@ -259,12 +255,31 @@ export function AppLayout() {
         <div className={`flex gap-1.5 ${collapsed ? 'flex-col items-center' : ''}`}>
           <button
             type="button"
-            onClick={() => setPwModalOpen(true)}
-            title="Alterar minha senha"
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-2 text-xs font-medium text-white/90 transition hover:bg-white/20"
+            onClick={() => {
+              setMobileOpen(false);
+              setAlertsOpen(true);
+              void loadAlerts();
+            }}
+            title={
+              operationalAlertCount > 0
+                ? `Notificações e Alertas (${operationalAlertCount})`
+                : 'Notificações e Alertas'
+            }
+            className="relative flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-2 text-xs font-medium text-white/90 transition hover:bg-white/20"
           >
-            <KeyRound className="h-3.5 w-3.5" />
-            {!collapsed && <span>Senha</span>}
+            <Bell className="h-3.5 w-3.5 shrink-0" />
+            {!collapsed && <span>Alertas</span>}
+            {operationalAlertCount > 0 && (
+              <span
+                className={`inline-flex items-center justify-center rounded-full font-bold tabular-nums ${
+                  collapsed
+                    ? 'absolute -end-1 -top-1 h-4 min-w-4 px-1 text-[9px]'
+                    : 'h-4 min-w-4 px-1 text-[10px]'
+                } ${hasCriticalAlert ? 'bg-red-500 text-white' : 'bg-amber-400 text-amber-950'}`}
+              >
+                {operationalAlertCount > 99 ? '99+' : operationalAlertCount}
+              </span>
+            )}
           </button>
           <button
             type="button"
@@ -353,53 +368,14 @@ export function AppLayout() {
         </main>
       </div>
 
-      {/* Change Password Modal */}
-      <Modal
-        open={pwModalOpen}
-        onClose={() => setPwModalOpen(false)}
-        title="Alterar Minha Senha"
-        maxWidth="max-w-md"
-      >
-        <form onSubmit={handleChangePassword} className="space-y-4">
-          <div>
-            <label className="mb-1 block text-xs font-medium text-brand-text/80">Senha Atual</label>
-            <input
-              type="password"
-              required
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm outline-none focus:border-brand-primary"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-brand-text/80">Nova Senha (mín. 6 caracteres)</label>
-            <input
-              type="password"
-              required
-              minLength={6}
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              className="w-full rounded-xl border border-brand-text/15 px-3 py-2 text-sm outline-none focus:border-brand-primary"
-            />
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setPwModalOpen(false)}
-              className="rounded-xl border border-brand-text/15 px-4 py-2 text-sm font-medium text-brand-text hover:bg-brand-muted"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={savingPw}
-              className="rounded-xl bg-brand-primary px-4 py-2 text-sm font-semibold text-white hover:bg-brand-primary-hover disabled:opacity-50"
-            >
-              {savingPw ? 'Salvando...' : 'Atualizar Senha'}
-            </button>
-          </div>
-        </form>
-      </Modal>
+      {/* Alerts Drawer */}
+      <AlertsDrawer
+        open={alertsOpen}
+        onClose={() => setAlertsOpen(false)}
+        alerts={alerts}
+        loading={alertsLoading}
+        onRefresh={() => void loadAlerts()}
+      />
     </div>
   );
 }

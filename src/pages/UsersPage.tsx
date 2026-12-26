@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Edit3, History, Plus, Search, Shield, UserCheck } from 'lucide-react';
+import { Edit3, History, Plus, Search, Shield, Trash2, UserCheck } from 'lucide-react';
 import { ROLE_LABELS, USER_ROLES, type PermissionKey, type UserRole } from '@shared/constants';
 import { formatDateTimeBR } from '@shared/formatters';
 import { useAuth } from '@/contexts/AuthContext';
 import { apiFetch } from '@/lib/api';
 import { useToast } from '@/components/ToastProvider';
 import { Badge } from '@/components/ui/Badge';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Modal } from '@/components/ui/Modal';
 import { PageHeader } from '@/components/ui/PageHeader';
 
@@ -38,7 +39,7 @@ interface AuditRow {
 }
 
 export function UsersPage() {
-  const { hasPermission, refreshUser } = useAuth();
+  const { user: currentUser, hasPermission, refreshUser } = useAuth();
   const { toast } = useToast();
   const canManageUsers = hasPermission('users.manage');
   const canViewAudit = hasPermission('audit.view');
@@ -62,6 +63,8 @@ export function UsersPage() {
   // User modal
   const [userModal, setUserModal] = useState(false);
   const [savingUser, setSavingUser] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<UserRow | null>(null);
+  const [deletingUser, setDeletingUser] = useState(false);
   const [userForm, setUserForm] = useState<{
     id?: number;
     name: string;
@@ -131,6 +134,36 @@ export function UsersPage() {
       });
     } finally {
       setSavingUser(false);
+    }
+  };
+
+  const handleDeleteUser = async () => {
+    if (!deleteTarget) return;
+    setDeletingUser(true);
+    try {
+      const res = await apiFetch<{ ok: boolean; deactivatedOnly?: boolean; message?: string }>(
+        `/api/users/${deleteTarget.id}`,
+        { method: 'DELETE' },
+      );
+      if (res.deactivatedOnly) {
+        toast({
+          tone: 'info',
+          title: 'Usuário desativado',
+          description: res.message,
+        });
+      } else {
+        toast({ title: 'Usuário excluído com sucesso' });
+      }
+      setDeleteTarget(null);
+      await loadData();
+    } catch (err) {
+      toast({
+        tone: 'error',
+        title: 'Não foi possível excluir o usuário',
+        description: err instanceof Error ? err.message : undefined,
+      });
+    } finally {
+      setDeletingUser(false);
     }
   };
 
@@ -235,7 +268,7 @@ export function UsersPage() {
                   <th className="px-4 py-3.5">Perfil</th>
                   <th className="px-4 py-3.5">Último Acesso</th>
                   <th className="px-4 py-3.5">Status</th>
-                  <th className="px-4 py-3.5 text-end">Editar</th>
+                  <th className="px-4 py-3.5 text-end">Ações</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-brand-muted">
@@ -253,23 +286,39 @@ export function UsersPage() {
                       <Badge tone={u.active ? 'forest' : 'danger'}>{u.active ? 'Ativo' : 'Inativo'}</Badge>
                     </td>
                     <td className="px-4 py-3 text-end">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setUserForm({
-                            id: u.id,
-                            name: u.name,
-                            email: u.email,
-                            role: u.role,
-                            password: '',
-                            active: u.active,
-                          });
-                          setUserModal(true);
-                        }}
-                        className="rounded-lg p-1.5 text-brand-text/70 hover:bg-brand-muted hover:text-brand-primary"
-                      >
-                        <Edit3 className="h-4 w-4" />
-                      </button>
+                      <div className="inline-flex items-center justify-end gap-1">
+                        <button
+                          type="button"
+                          title="Editar usuário"
+                          onClick={() => {
+                            setUserForm({
+                              id: u.id,
+                              name: u.name,
+                              email: u.email,
+                              role: u.role,
+                              password: '',
+                              active: u.active,
+                            });
+                            setUserModal(true);
+                          }}
+                          className="rounded-lg p-1.5 text-brand-text/70 hover:bg-brand-muted hover:text-brand-primary"
+                        >
+                          <Edit3 className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={u.id === currentUser?.id}
+                          title={
+                            u.id === currentUser?.id
+                              ? 'Você não pode excluir o usuário atualmente logado'
+                              : 'Excluir usuário'
+                          }
+                          onClick={() => setDeleteTarget(u)}
+                          className="rounded-lg p-1.5 text-brand-text/70 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-35"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -503,6 +552,21 @@ export function UsersPage() {
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => !deletingUser && setDeleteTarget(null)}
+        onConfirm={handleDeleteUser}
+        loading={deletingUser}
+        title="Excluir Usuário"
+        description={
+          deleteTarget
+            ? `Tem certeza que deseja excluir o usuário "${deleteTarget.name}" (${deleteTarget.email})? Caso ele já tenha movimentações de vendas, estoque ou financeiro registradas, a conta será desativada automaticamente para preservar o histórico.`
+            : ''
+        }
+        confirmLabel="Excluir"
+        tone="danger"
+      />
     </div>
   );
 }

@@ -1,10 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import type { DbClient } from './client.js';
+import { createNodeSqliteClient } from './nodeSqliteAdapter.js';
 
 let dbInstance: DatabaseSync | null = null;
+let clientInstance: DbClient | null = null;
 let currentDbPath: string | null = null;
-let txDepth = 0;
 
 export function resolveDbPath(): string {
   if (process.env.EMPORIO_DB_PATH) {
@@ -13,7 +15,7 @@ export function resolveDbPath(): string {
   return path.resolve(process.cwd(), 'data', 'emporio-muniz.sqlite');
 }
 
-export function getDb(): DatabaseSync {
+export function getRawSqliteDb(): DatabaseSync {
   const targetPath = resolveDbPath();
   if (dbInstance && currentDbPath === targetPath) {
     return dbInstance;
@@ -25,6 +27,7 @@ export function getDb(): DatabaseSync {
       // ignore close errors
     }
     dbInstance = null;
+    clientInstance = null;
   }
 
   if (targetPath !== ':memory:') {
@@ -43,8 +46,13 @@ export function getDb(): DatabaseSync {
 
   dbInstance = db;
   currentDbPath = targetPath;
-  txDepth = 0;
+  clientInstance = createNodeSqliteClient(db);
   return db;
+}
+
+export function getDb(): DbClient {
+  getRawSqliteDb();
+  return clientInstance!;
 }
 
 export function closeDb(): void {
@@ -55,44 +63,7 @@ export function closeDb(): void {
       // ignore
     }
     dbInstance = null;
+    clientInstance = null;
     currentDbPath = null;
-    txDepth = 0;
-  }
-}
-
-export function withTransaction<T>(fn: (db: DatabaseSync) => T): T {
-  const db = getDb();
-  const isOuter = txDepth === 0;
-  const savepointName = `sp_${txDepth}`;
-
-  if (isOuter) {
-    db.exec('BEGIN IMMEDIATE;');
-  } else {
-    db.exec(`SAVEPOINT ${savepointName};`);
-  }
-  txDepth++;
-
-  try {
-    const result = fn(db);
-    txDepth--;
-    if (isOuter) {
-      db.exec('COMMIT;');
-    } else {
-      db.exec(`RELEASE SAVEPOINT ${savepointName};`);
-    }
-    return result;
-  } catch (err) {
-    txDepth--;
-    try {
-      if (isOuter) {
-        db.exec('ROLLBACK;');
-      } else {
-        db.exec(`ROLLBACK TO SAVEPOINT ${savepointName};`);
-        db.exec(`RELEASE SAVEPOINT ${savepointName};`);
-      }
-    } catch {
-      // ignore rollback secondary failure
-    }
-    throw err;
   }
 }

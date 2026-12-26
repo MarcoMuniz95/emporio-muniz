@@ -1,14 +1,14 @@
-import { Router } from 'express';
+import { Hono } from 'hono';
 import { z } from 'zod';
 import { diffDaysISODate, roundQty, todayISODateSP } from '../../shared/formatters.js';
-import { getDb, withTransaction } from '../db/connection.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { adjustProductStock } from '../services/stockService.js';
+import type { AppEnv } from '../types.js';
 import { logAudit } from '../utils/audit.js';
-import { getClientIp, HttpError, parseBody, parseIdParam } from '../utils/http.js';
+import { getClientIp, HttpError, parseBody, parseIdParam, readJsonBody } from '../utils/http.js';
 
-export const validityRouter = Router();
-validityRouter.use(requireAuth);
+export const validityRouter = new Hono<AppEnv>();
+validityRouter.use('*', requireAuth);
 
 const createBatchSchema = z.object({
   productId: z.number().int().positive('Selecione um produto.'),
@@ -26,8 +26,11 @@ const createBatchSchema = z.object({
   notes: z.string().trim().optional().nullable(),
 });
 
-function classifyExpiry(days: number, thresholds: number[]): 'VENCIDO' | 'CRITICO' | 'URGENTE' | 'ATENCAO' | 'PREVENTIVO' | 'OK' {
-  const sorted = [...thresholds].sort((a, b) => a - b); // e.g. [3, 7, 15, 30]
+function classifyExpiry(
+  days: number,
+  thresholds: number[],
+): 'VENCIDO' | 'CRITICO' | 'URGENTE' | 'ATENCAO' | 'PREVENTIVO' | 'OK' {
+  const sorted = [...thresholds].sort((a, b) => a - b);
   if (days < 0) return 'VENCIDO';
   if (days <= (sorted[0] ?? 3)) return 'CRITICO';
   if (days <= (sorted[1] ?? 7)) return 'URGENTE';
@@ -36,15 +39,15 @@ function classifyExpiry(days: number, thresholds: number[]): 'VENCIDO' | 'CRITIC
   return 'OK';
 }
 
-validityRouter.get('/batches', requirePermission('validity.view'), (req, res) => {
-  const db = getDb();
-  const statusFilter = typeof req.query.status === 'string' ? req.query.status : 'ATIVO';
-  const alertFilter = typeof req.query.alert === 'string' ? req.query.alert : 'ALL';
-  const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+validityRouter.get('/batches', requirePermission('validity.view'), async (c) => {
+  const db = c.get('db');
+  const statusFilter = c.req.query('status') ?? 'ATIVO';
+  const alertFilter = c.req.query('alert') ?? 'ALL';
+  const search = (c.req.query('search') ?? '').trim();
 
-  const alertsRow = db
-    .prepare("SELECT value_json FROM system_settings WHERE key = 'alerts_config'")
-    .get() as { value_json: string } | undefined;
+  const alertsRow = await db.get<{ value_json: string }>(
+    "SELECT value_json FROM system_settings WHERE key = 'alerts_config'",
+  );
   const validityDays = alertsRow
     ? (JSON.parse(alertsRow.value_json) as { validityDays: number[] }).validityDays
     : [30, 15, 7, 3];
@@ -63,22 +66,21 @@ validityRouter.get('/batches', requirePermission('validity.view'), (req, res) =>
   }
 
   const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-  const rows = db
-    .prepare(`
-      SELECT
-        b.id, b.product_id as productId, p.name as productName, p.internal_code as productInternalCode,
-        p.unit as productUnit, p.cost_cents as costCents,
-        b.supplier_id as supplierId, s.name as supplierName,
-        b.batch_code as batchCode, b.manufacture_date as manufactureDate, b.expiry_date as expiryDate,
-        b.initial_qty as initialQty, b.current_qty as currentQty, b.status, b.notes,
-        b.is_demo as isDemo, b.created_at as createdAt, b.updated_at as updatedAt
-      FROM product_batches b
-      JOIN products p ON p.id = b.product_id
-      LEFT JOIN suppliers s ON s.id = b.supplier_id
-      ${where}
-      ORDER BY b.expiry_date ASC, b.id ASC
-    `)
-    .all(...params) as Array<Record<string, unknown>>;
+  const rows = await db.all<Record<string, unknown>>(
+    `SELECT
+      b.id, b.product_id as productId, p.name as productName, p.internal_code as productInternalCode,
+      p.unit as productUnit, p.cost_cents as costCents,
+      b.supplier_id as supplierId, s.name as supplierName,
+      b.batch_code as batchCode, b.manufacture_date as manufactureDate, b.expiry_date as expiryDate,
+      b.initial_qty as initialQty, b.current_qty as currentQty, b.status, b.notes,
+      b.is_demo as isDemo, b.created_at as createdAt, b.updated_at as updatedAt
+    FROM product_batches b
+    JOIN products p ON p.id = b.product_id
+    LEFT JOIN suppliers s ON s.id = b.supplier_id
+    ${where}
+    ORDER BY b.expiry_date ASC, b.id ASC`,
+    ...params,
+  );
 
   const today = todayISODateSP();
   const mapped = rows.map((r) => {
@@ -110,15 +112,17 @@ validityRouter.get('/batches', requirePermission('validity.view'), (req, res) =>
     preventivos: mapped.filter((b) => b.alertLevel === 'PREVENTIVO').length,
   };
 
-  res.json({ batches: filtered, validityDays, summary });
+  return c.json({ batches: filtered, validityDays, summary });
 });
 
-validityRouter.post('/batches', requirePermission('validity.manage'), (req, res) => {
-  const data = parseBody(createBatchSchema, req.body);
-  const db = getDb();
-  const prod = db.prepare('SELECT id, name, supplier_id, cost_cents FROM products WHERE id = ?').get(data.productId) as
-    | { id: number; name: string; supplier_id: number | null; cost_cents: number }
-    | undefined;
+validityRouter.post('/batches', requirePermission('validity.manage'), async (c) => {
+  const data = parseBody(createBatchSchema, await readJsonBody(c));
+  const db = c.get('db');
+  const user = c.get('user')!;
+  const prod = await db.get<{ id: number; name: string; supplier_id: number | null; cost_cents: number }>(
+    'SELECT id, name, supplier_id, cost_cents FROM products WHERE id = ?',
+    data.productId,
+  );
   if (!prod) throw new HttpError(404, 'Produto não encontrado.');
 
   if (data.manufactureDate && data.expiryDate < data.manufactureDate) {
@@ -127,31 +131,29 @@ validityRouter.post('/batches', requirePermission('validity.manage'), (req, res)
 
   const now = new Date().toISOString();
   const qty = roundQty(data.qty);
+  const ip = getClientIp(c);
 
-  const batchId = withTransaction((tx) => {
-    const resBatch = tx
-      .prepare(`
-        INSERT INTO product_batches (
-          product_id, supplier_id, batch_code, manufacture_date, expiry_date,
-          initial_qty, current_qty, status, notes, is_demo, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'ATIVO', ?, 0, ?, ?)
-      `)
-      .run(
-        data.productId,
-        data.supplierId ?? prod.supplier_id ?? null,
-        data.batchCode,
-        data.manufactureDate || null,
-        data.expiryDate,
-        qty,
-        data.addToProductStock ? 0 : qty,
-        data.notes ?? null,
-        now,
-        now,
-      );
-    const id = Number(resBatch.lastInsertRowid);
+  const batchId = await db.transaction(async (tx) => {
+    const resBatch = await tx.run(
+      `INSERT INTO product_batches (
+        product_id, supplier_id, batch_code, manufacture_date, expiry_date,
+        initial_qty, current_qty, status, notes, is_demo, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'ATIVO', ?, 0, ?, ?)`,
+      data.productId,
+      data.supplierId ?? prod.supplier_id ?? null,
+      data.batchCode,
+      data.manufactureDate || null,
+      data.expiryDate,
+      qty,
+      data.addToProductStock ? 0 : qty,
+      data.notes ?? null,
+      now,
+      now,
+    );
+    const id = resBatch.lastInsertRowid;
 
     if (data.addToProductStock) {
-      adjustProductStock(tx, {
+      await adjustProductStock(tx, {
         productId: data.productId,
         batchId: id,
         type: 'ENTRADA',
@@ -160,25 +162,25 @@ validityRouter.post('/batches', requirePermission('validity.manage'), (req, res)
         reason: `Cadastro de lote ${data.batchCode} (Val. ${data.expiryDate})`,
         referenceType: 'batch',
         referenceId: id,
-        userId: req.user!.id,
+        userId: user.id,
       });
     }
 
-    logAudit(tx, {
-      userId: req.user!.id,
-      userName: req.user!.name,
+    await logAudit(tx, {
+      userId: user.id,
+      userName: user.name,
       action: 'BATCH_CREATED',
       module: 'VALIDADE',
       entityType: 'product_batch',
       entityId: id,
       details: { productId: data.productId, batchCode: data.batchCode, expiryDate: data.expiryDate, qty },
-      ipAddress: getClientIp(req),
+      ipAddress: ip,
     });
 
     return id;
   });
 
-  res.status(201).json({ id: batchId });
+  return c.json({ id: batchId }, 201);
 });
 
 const discardSchema = z.object({
@@ -187,30 +189,28 @@ const discardSchema = z.object({
   recordFinancialLoss: z.boolean().optional().default(true),
 });
 
-validityRouter.post('/batches/:id/discard', requirePermission('validity.manage'), (req, res) => {
-  const id = parseIdParam(req.params.id);
-  const data = parseBody(discardSchema, req.body);
-  const db = getDb();
+validityRouter.post('/batches/:id/discard', requirePermission('validity.manage'), async (c) => {
+  const id = parseIdParam(c.req.param('id'));
+  const data = parseBody(discardSchema, await readJsonBody(c));
+  const db = c.get('db');
+  const user = c.get('user')!;
 
-  const batch = db
-    .prepare(`
-      SELECT b.id, b.product_id, b.batch_code, b.current_qty, b.status, p.name as productName, p.cost_cents, p.stock_qty
-      FROM product_batches b
-      JOIN products p ON p.id = b.product_id
-      WHERE b.id = ?
-    `)
-    .get(id) as
-    | {
-        id: number;
-        product_id: number;
-        batch_code: string;
-        current_qty: number;
-        status: string;
-        productName: string;
-        cost_cents: number;
-        stock_qty: number;
-      }
-    | undefined;
+  const batch = await db.get<{
+    id: number;
+    product_id: number;
+    batch_code: string;
+    current_qty: number;
+    status: string;
+    productName: string;
+    cost_cents: number;
+    stock_qty: number;
+  }>(
+    `SELECT b.id, b.product_id, b.batch_code, b.current_qty, b.status, p.name as productName, p.cost_cents, p.stock_qty
+     FROM product_batches b
+     JOIN products p ON p.id = b.product_id
+     WHERE b.id = ?`,
+    id,
+  );
 
   if (!batch) throw new HttpError(404, 'Lote não encontrado.');
   if (batch.status !== 'ATIVO' || batch.current_qty <= 0) {
@@ -219,18 +219,21 @@ validityRouter.post('/batches/:id/discard', requirePermission('validity.manage')
 
   const discardQty = roundQty(data.qty ?? batch.current_qty);
   if (discardQty > batch.current_qty) {
-    throw new HttpError(400, `Quantidade de descarte (${discardQty}) maior que o saldo do lote (${batch.current_qty}).`);
+    throw new HttpError(
+      400,
+      `Quantidade de descarte (${discardQty}) maior que o saldo do lote (${batch.current_qty}).`,
+    );
   }
 
   const now = new Date().toISOString();
+  const ip = getClientIp(c);
 
-  withTransaction((tx) => {
+  await db.transaction(async (tx) => {
     const remaining = roundQty(batch.current_qty - discardQty);
     const nextStatus = remaining === 0 ? 'DESCARTADO' : 'ATIVO';
 
-    // Deduct from product stock (capped safely if product stock is already below batch discrepancy, or require matching stock)
     if (batch.stock_qty >= discardQty) {
-      adjustProductStock(tx, {
+      await adjustProductStock(tx, {
         productId: batch.product_id,
         batchId: batch.id,
         type: 'PERDA',
@@ -239,10 +242,11 @@ validityRouter.post('/batches/:id/discard', requirePermission('validity.manage')
         reason: `Descarte lote ${batch.batch_code}: ${data.reason}`,
         referenceType: 'batch_discard',
         referenceId: batch.id,
-        userId: req.user!.id,
+        userId: user.id,
       });
     } else {
-      tx.prepare('UPDATE product_batches SET current_qty = ?, status = ?, updated_at = ? WHERE id = ?').run(
+      await tx.run(
+        'UPDATE product_batches SET current_qty = ?, status = ?, updated_at = ? WHERE id = ?',
         remaining,
         nextStatus,
         now,
@@ -251,48 +255,47 @@ validityRouter.post('/batches/:id/discard', requirePermission('validity.manage')
     }
 
     if (remaining === 0) {
-      tx.prepare("UPDATE product_batches SET status = 'DESCARTADO', updated_at = ? WHERE id = ?").run(now, batch.id);
+      await tx.run("UPDATE product_batches SET status = 'DESCARTADO', updated_at = ? WHERE id = ?", now, batch.id);
     }
 
     if (data.recordFinancialLoss) {
       const lossCents = Math.round(batch.cost_cents * discardQty);
       if (lossCents > 0) {
-        const lossCat = tx
-          .prepare("SELECT id FROM financial_categories WHERE name = 'Perdas e Descartes' LIMIT 1")
-          .get() as { id: number } | undefined;
-        const fallbackCat = tx
-          .prepare("SELECT id FROM financial_categories WHERE type = 'DESPESA' LIMIT 1")
-          .get() as { id: number };
-        tx.prepare(`
-          INSERT INTO financial_entries (
+        const lossCat = await tx.get<{ id: number }>(
+          "SELECT id FROM financial_categories WHERE name = 'Perdas e Descartes' LIMIT 1",
+        );
+        const fallbackCat = (await tx.get<{ id: number }>(
+          "SELECT id FROM financial_categories WHERE type = 'DESPESA' LIMIT 1",
+        ))!;
+        await tx.run(
+          `INSERT INTO financial_entries (
             entry_type, title, description, category_id, amount_cents, due_date, paid_at,
             payment_method, status, user_id, is_demo, created_at, updated_at
-          ) VALUES ('PAGAR', ?, ?, ?, ?, ?, ?, 'Perda / Descarte', 'PAGO', ?, 0, ?, ?)
-        `).run(
+          ) VALUES ('PAGAR', ?, ?, ?, ?, ?, ?, 'Perda / Descarte', 'PAGO', ?, 0, ?, ?)`,
           `Descarte de lote ${batch.batch_code} — ${batch.productName}`,
           data.reason,
           lossCat?.id ?? fallbackCat.id,
           lossCents,
           todayISODateSP(),
           now,
-          req.user!.id,
+          user.id,
           now,
           now,
         );
       }
     }
 
-    logAudit(tx, {
-      userId: req.user!.id,
-      userName: req.user!.name,
+    await logAudit(tx, {
+      userId: user.id,
+      userName: user.name,
       action: 'BATCH_DISCARDED',
       module: 'VALIDADE',
       entityType: 'product_batch',
       entityId: batch.id,
       details: { batchCode: batch.batch_code, discardQty, reason: data.reason },
-      ipAddress: getClientIp(req),
+      ipAddress: ip,
     });
   });
 
-  res.json({ ok: true });
+  return c.json({ ok: true });
 });

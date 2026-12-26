@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { DbClient } from '../db/client.js';
 
 export interface AuditParams {
   userId?: number | null;
@@ -11,13 +11,12 @@ export interface AuditParams {
   ipAddress?: string | null;
 }
 
-export function logAudit(db: DatabaseSync, params: AuditParams): void {
+export async function logAudit(db: DbClient, params: AuditParams): Promise<void> {
   const now = new Date().toISOString();
-  db.prepare(`
-    INSERT INTO audit_logs (
+  await db.run(
+    `INSERT INTO audit_logs (
       user_id, user_name, action, module, entity_type, entity_id, details_json, ip_address, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     params.userId ?? null,
     params.userName,
     params.action,

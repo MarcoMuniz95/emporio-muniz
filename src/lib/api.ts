@@ -28,7 +28,7 @@ export async function apiFetch<T>(url: string, options: RequestInit = {}): Promi
     return {} as T;
   }
 
-  const data = await response.json().catch(() => ({}));
+  const data = (await response.json().catch(() => ({}))) as { error?: unknown; details?: unknown };
 
   if (!response.ok) {
     const msg =

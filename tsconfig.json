@@ -20,5 +20,14 @@
       "@shared/*": ["shared/*"]
     }
   },
-  "include": ["src", "shared", "server", "tests", "vite.config.ts"]
+  "include": [
+    "src",
+    "shared",
+    "server",
+    "worker",
+    "tests",
+    "vite.config.ts",
+    "cloudflare.config.ts",
+    ".cloudflare/types"
+  ]
 }

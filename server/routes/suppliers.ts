@@ -1,13 +1,13 @@
-import { Router } from 'express';
+import { Hono } from 'hono';
 import { z } from 'zod';
 import { isValidCpfOrCnpj } from '../../shared/formatters.js';
-import { getDb, withTransaction } from '../db/connection.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
+import type { AppEnv } from '../types.js';
 import { logAudit } from '../utils/audit.js';
-import { getClientIp, HttpError, parseBody, parseIdParam } from '../utils/http.js';
+import { getClientIp, HttpError, parseBody, parseIdParam, readJsonBody } from '../utils/http.js';
 
-export const suppliersRouter = Router();
-suppliersRouter.use(requireAuth);
+export const suppliersRouter = new Hono<AppEnv>();
+suppliersRouter.use('*', requireAuth);
 
 const supplierSchema = z.object({
   name: z.string().trim().min(2, 'Informe o nome ou razão social.'),
@@ -25,29 +25,28 @@ const supplierSchema = z.object({
   active: z.boolean().optional().default(true),
 });
 
-suppliersRouter.get('/', requirePermission('suppliers.view'), (req, res) => {
-  const db = getDb();
-  const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+suppliersRouter.get('/', requirePermission('suppliers.view'), async (c) => {
+  const db = c.get('db');
+  const search = (c.req.query('search') ?? '').trim();
   const where = search
     ? 'WHERE s.name LIKE ? OR s.document LIKE ? OR s.commercial_contact LIKE ?'
     : '';
   const params = search ? [`%${search}%`, `%${search}%`, `%${search}%`] : [];
 
-  const rows = db
-    .prepare(`
-      SELECT
-        s.id, s.name, s.document, s.phone, s.email, s.address,
-        s.commercial_contact as commercialContact, s.notes, s.active, s.is_demo as isDemo,
-        s.created_at as createdAt, s.updated_at as updatedAt,
-        (SELECT COUNT(*) FROM products p WHERE p.supplier_id = s.id) as productCount,
-        (SELECT COUNT(*) FROM purchase_orders po WHERE po.supplier_id = s.id) as orderCount
-      FROM suppliers s
-      ${where}
-      ORDER BY s.name ASC
-    `)
-    .all(...params) as Array<Record<string, unknown>>;
+  const rows = await db.all<Record<string, unknown>>(
+    `SELECT
+      s.id, s.name, s.document, s.phone, s.email, s.address,
+      s.commercial_contact as commercialContact, s.notes, s.active, s.is_demo as isDemo,
+      s.created_at as createdAt, s.updated_at as updatedAt,
+      (SELECT COUNT(*) FROM products p WHERE p.supplier_id = s.id) as productCount,
+      (SELECT COUNT(*) FROM purchase_orders po WHERE po.supplier_id = s.id) as orderCount
+    FROM suppliers s
+    ${where}
+    ORDER BY s.name ASC`,
+    ...params,
+  );
 
-  res.json({
+  return c.json({
     suppliers: rows.map((r) => ({
       ...r,
       active: r.active === 1,
@@ -56,61 +55,62 @@ suppliersRouter.get('/', requirePermission('suppliers.view'), (req, res) => {
   });
 });
 
-suppliersRouter.post('/', requirePermission('suppliers.manage'), (req, res) => {
-  const data = parseBody(supplierSchema, req.body);
+suppliersRouter.post('/', requirePermission('suppliers.manage'), async (c) => {
+  const data = parseBody(supplierSchema, await readJsonBody(c));
   const now = new Date().toISOString();
+  const db = c.get('db');
+  const user = c.get('user')!;
+  const ip = getClientIp(c);
 
-  const id = withTransaction((tx) => {
-    const result = tx
-      .prepare(`
-        INSERT INTO suppliers (
-          name, document, phone, email, address, commercial_contact, notes, active, is_demo, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
-      `)
-      .run(
-        data.name,
-        data.document || null,
-        data.phone || null,
-        data.email || null,
-        data.address || null,
-        data.commercialContact || null,
-        data.notes || null,
-        data.active ? 1 : 0,
-        now,
-        now,
-      );
-    const supId = Number(result.lastInsertRowid);
-    logAudit(tx, {
-      userId: req.user!.id,
-      userName: req.user!.name,
+  const id = await db.transaction(async (tx) => {
+    const result = await tx.run(
+      `INSERT INTO suppliers (
+        name, document, phone, email, address, commercial_contact, notes, active, is_demo, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+      data.name,
+      data.document || null,
+      data.phone || null,
+      data.email || null,
+      data.address || null,
+      data.commercialContact || null,
+      data.notes || null,
+      data.active ? 1 : 0,
+      now,
+      now,
+    );
+    const supId = result.lastInsertRowid;
+    await logAudit(tx, {
+      userId: user.id,
+      userName: user.name,
       action: 'SUPPLIER_CREATED',
       module: 'FORNECEDORES',
       entityType: 'supplier',
       entityId: supId,
       details: { name: data.name },
-      ipAddress: getClientIp(req),
+      ipAddress: ip,
     });
     return supId;
   });
 
-  res.status(201).json({ id });
+  return c.json({ id }, 201);
 });
 
-suppliersRouter.put('/:id', requirePermission('suppliers.manage'), (req, res) => {
-  const id = parseIdParam(req.params.id);
-  const data = parseBody(supplierSchema, req.body);
-  const db = getDb();
-  const exists = db.prepare('SELECT id FROM suppliers WHERE id = ?').get(id);
+suppliersRouter.put('/:id', requirePermission('suppliers.manage'), async (c) => {
+  const id = parseIdParam(c.req.param('id'));
+  const data = parseBody(supplierSchema, await readJsonBody(c));
+  const db = c.get('db');
+  const user = c.get('user')!;
+  const exists = await db.get('SELECT id FROM suppliers WHERE id = ?', id);
   if (!exists) throw new HttpError(404, 'Fornecedor não encontrado.');
 
   const now = new Date().toISOString();
-  withTransaction((tx) => {
-    tx.prepare(`
-      UPDATE suppliers SET
+  const ip = getClientIp(c);
+  await db.transaction(async (tx) => {
+    await tx.run(
+      `UPDATE suppliers SET
         name = ?, document = ?, phone = ?, email = ?, address = ?,
         commercial_contact = ?, notes = ?, active = ?, updated_at = ?
-      WHERE id = ?
-    `).run(
+      WHERE id = ?`,
       data.name,
       data.document || null,
       data.phone || null,
@@ -122,61 +122,57 @@ suppliersRouter.put('/:id', requirePermission('suppliers.manage'), (req, res) =>
       now,
       id,
     );
-    logAudit(tx, {
-      userId: req.user!.id,
-      userName: req.user!.name,
+    await logAudit(tx, {
+      userId: user.id,
+      userName: user.name,
       action: 'SUPPLIER_UPDATED',
       module: 'FORNECEDORES',
       entityType: 'supplier',
       entityId: id,
       details: { name: data.name, active: data.active },
-      ipAddress: getClientIp(req),
+      ipAddress: ip,
     });
   });
 
-  res.json({ ok: true });
+  return c.json({ ok: true });
 });
 
-suppliersRouter.delete('/:id', requirePermission('suppliers.manage'), (req, res) => {
-  const id = parseIdParam(req.params.id);
-  const db = getDb();
-  const sup = db.prepare('SELECT id, name FROM suppliers WHERE id = ?').get(id) as
-    | { id: number; name: string }
-    | undefined;
+suppliersRouter.delete('/:id', requirePermission('suppliers.manage'), async (c) => {
+  const id = parseIdParam(c.req.param('id'));
+  const db = c.get('db');
+  const user = c.get('user')!;
+  const sup = await db.get<{ id: number; name: string }>('SELECT id, name FROM suppliers WHERE id = ?', id);
   if (!sup) throw new HttpError(404, 'Fornecedor não encontrado.');
 
   const hasRefs =
-    db.prepare('SELECT id FROM products WHERE supplier_id = ? LIMIT 1').get(id) ||
-    db.prepare('SELECT id FROM purchase_orders WHERE supplier_id = ? LIMIT 1').get(id);
+    (await db.get('SELECT id FROM products WHERE supplier_id = ? LIMIT 1', id)) ||
+    (await db.get('SELECT id FROM purchase_orders WHERE supplier_id = ? LIMIT 1', id));
 
   if (hasRefs) {
-    withTransaction((tx) => {
-      tx.prepare('UPDATE suppliers SET active = 0, updated_at = ? WHERE id = ?').run(
-        new Date().toISOString(),
-        id,
-      );
+    await db.transaction(async (tx) => {
+      await tx.run('UPDATE suppliers SET active = 0, updated_at = ? WHERE id = ?', new Date().toISOString(), id);
     });
-    res.json({
+    return c.json({
       ok: true,
       deactivatedOnly: true,
       message: 'Fornecedor vinculado a produtos ou pedidos foi desativado para preservar histórico.',
     });
-    return;
   }
 
-  withTransaction((tx) => {
-    tx.prepare('DELETE FROM suppliers WHERE id = ?').run(id);
-    logAudit(tx, {
-      userId: req.user!.id,
-      userName: req.user!.name,
+  const ip = getClientIp(c);
+  await db.transaction(async (tx) => {
+    await tx.run('DELETE FROM suppliers WHERE id = ?', id);
+    await logAudit(tx, {
+      userId: user.id,
+      userName: user.name,
       action: 'SUPPLIER_DELETED',
       module: 'FORNECEDORES',
       entityType: 'supplier',
       entityId: id,
       details: { name: sup.name },
-      ipAddress: getClientIp(req),
+      ipAddress: ip,
     });
   });
 
-  res.json({ ok: true, deactivatedOnly: false });
+  return c.json({ ok: true, deactivatedOnly: false });
 });

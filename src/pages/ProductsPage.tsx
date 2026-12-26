@@ -347,14 +347,18 @@ export function ProductsPage() {
       'Perecivel',
       'Ativo',
     ];
+    const sanitizeCsvCell = (raw: string) => {
+      const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
     const lines = products.map((p) =>
       [
-        p.internalCode,
-        p.barcode || '',
-        `"${p.name.replace(/"/g, '""')}"`,
-        `"${(p.categoryName || '').replace(/"/g, '""')}"`,
-        `"${(p.brand || '').replace(/"/g, '""')}"`,
-        p.unit,
+        sanitizeCsvCell(p.internalCode),
+        sanitizeCsvCell(p.barcode || ''),
+        sanitizeCsvCell(p.name),
+        sanitizeCsvCell(p.categoryName || ''),
+        sanitizeCsvCell(p.brand || ''),
+        sanitizeCsvCell(p.unit),
         (p.costCents / 100).toFixed(2).replace('.', ','),
         (p.salePriceCents / 100).toFixed(2).replace('.', ','),
         p.profitMarginPct.toFixed(2).replace('.', ','),

@@ -1,14 +1,14 @@
-import { Router } from 'express';
+import { Hono } from 'hono';
 import { z } from 'zod';
 import { PERMISSION_DEFINITIONS, USER_ROLES, type UserRole } from '../../shared/constants.js';
-import { getDb, withTransaction } from '../db/connection.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
+import type { AppEnv } from '../types.js';
 import { logAudit } from '../utils/audit.js';
 import { hashPassword } from '../utils/crypto.js';
-import { getClientIp, HttpError, parseBody, parseIdParam } from '../utils/http.js';
+import { getClientIp, HttpError, parseBody, parseIdParam, readJsonBody } from '../utils/http.js';
 
-export const usersRouter = Router();
-usersRouter.use(requireAuth);
+export const usersRouter = new Hono<AppEnv>();
+usersRouter.use('*', requireAuth);
 
 const createUserSchema = z.object({
   name: z.string().trim().min(2, 'Informe o nome completo.'),
@@ -31,14 +31,9 @@ const updatePermissionsSchema = z.object({
   permissions: z.array(z.string()),
 });
 
-usersRouter.get('/', requirePermission('users.manage'), (_req, res) => {
-  const db = getDb();
-  const rows = db
-    .prepare(`
-      SELECT id, name, email, role, active, last_login_at, created_at, updated_at
-      FROM users ORDER BY name ASC
-    `)
-    .all() as Array<{
+usersRouter.get('/', requirePermission('users.manage'), async (c) => {
+  const db = c.get('db');
+  const rows = await db.all<{
     id: number;
     name: string;
     email: string;
@@ -47,9 +42,12 @@ usersRouter.get('/', requirePermission('users.manage'), (_req, res) => {
     last_login_at: string | null;
     created_at: string;
     updated_at: string;
-  }>;
+  }>(`
+    SELECT id, name, email, role, active, last_login_at, created_at, updated_at
+    FROM users ORDER BY name ASC
+  `);
 
-  res.json({
+  return c.json({
     users: rows.map((u) => ({
       id: u.id,
       name: u.name,
@@ -63,46 +61,56 @@ usersRouter.get('/', requirePermission('users.manage'), (_req, res) => {
   });
 });
 
-usersRouter.post('/', requirePermission('users.manage'), (req, res) => {
-  const data = parseBody(createUserSchema, req.body);
-  const db = getDb();
-  const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(data.email);
+usersRouter.post('/', requirePermission('users.manage'), async (c) => {
+  const data = parseBody(createUserSchema, await readJsonBody(c));
+  const db = c.get('db');
+  const user = c.get('user')!;
+  const existing = await db.get('SELECT id FROM users WHERE email = ?', data.email);
   if (existing) {
     throw new HttpError(409, 'Já existe um usuário cadastrado com este e-mail.');
   }
 
   const now = new Date().toISOString();
-  const newId = withTransaction((tx) => {
-    const result = tx
-      .prepare(`
-        INSERT INTO users (name, email, password_hash, role, active, must_change_password, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, 0, ?, ?)
-      `)
-      .run(data.name, data.email, hashPassword(data.password), data.role, data.active ? 1 : 0, now, now);
-    const id = Number(result.lastInsertRowid);
+  const passwordHash = await hashPassword(data.password);
+  const ip = getClientIp(c);
 
-    logAudit(tx, {
-      userId: req.user!.id,
-      userName: req.user!.name,
+  const newId = await db.transaction(async (tx) => {
+    const result = await tx.run(
+      `INSERT INTO users (name, email, password_hash, role, active, must_change_password, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 0, ?, ?)`,
+      data.name,
+      data.email,
+      passwordHash,
+      data.role,
+      data.active ? 1 : 0,
+      now,
+      now,
+    );
+    const id = result.lastInsertRowid;
+
+    await logAudit(tx, {
+      userId: user.id,
+      userName: user.name,
       action: 'USER_CREATED',
       module: 'USUARIOS',
       entityType: 'user',
       entityId: id,
       details: { name: data.name, email: data.email, role: data.role },
-      ipAddress: getClientIp(req),
+      ipAddress: ip,
     });
     return id;
   });
 
-  res.status(201).json({ id: newId });
+  return c.json({ id: newId }, 201);
 });
 
-usersRouter.put('/permissions/matrix', requirePermission('users.manage'), (req, res) => {
-  const data = parseBody(updatePermissionsSchema, req.body);
+usersRouter.put('/permissions/matrix', requirePermission('users.manage'), async (c) => {
+  const data = parseBody(updatePermissionsSchema, await readJsonBody(c));
+  const db = c.get('db');
+  const user = c.get('user')!;
   const validKeys = new Set<string>(PERMISSION_DEFINITIONS.map((p) => p.key));
   const selected = new Set(data.permissions.filter((p) => validKeys.has(p)));
 
-  // Safeguard: Administrador must always retain core admin permissions
   if (data.role === 'ADMIN') {
     selected.add('users.manage');
     selected.add('settings.manage');
@@ -110,36 +118,39 @@ usersRouter.put('/permissions/matrix', requirePermission('users.manage'), (req, 
     selected.add('dashboard.view');
   }
 
-  withTransaction((tx) => {
-    const stmt = tx.prepare(`
-      INSERT INTO role_permissions (role, permission_key, allowed)
-      VALUES (?, ?, ?)
-      ON CONFLICT(role, permission_key) DO UPDATE SET allowed = excluded.allowed
-    `);
+  const ip = getClientIp(c);
+  await db.transaction(async (tx) => {
     for (const def of PERMISSION_DEFINITIONS) {
-      stmt.run(data.role, def.key, selected.has(def.key) ? 1 : 0);
+      await tx.run(
+        `INSERT INTO role_permissions (role, permission_key, allowed)
+         VALUES (?, ?, ?)
+         ON CONFLICT(role, permission_key) DO UPDATE SET allowed = excluded.allowed`,
+        data.role,
+        def.key,
+        selected.has(def.key) ? 1 : 0,
+      );
     }
 
-    logAudit(tx, {
-      userId: req.user!.id,
-      userName: req.user!.name,
+    await logAudit(tx, {
+      userId: user.id,
+      userName: user.name,
       action: 'ROLE_PERMISSIONS_UPDATED',
       module: 'USUARIOS',
       entityType: 'role',
       entityId: data.role,
       details: { allowedCount: selected.size },
-      ipAddress: getClientIp(req),
+      ipAddress: ip,
     });
   });
 
-  res.json({ ok: true });
+  return c.json({ ok: true });
 });
 
-usersRouter.get('/permissions/matrix', requirePermission('users.manage'), (_req, res) => {
-  const db = getDb();
-  const rows = db
-    .prepare('SELECT role, permission_key, allowed FROM role_permissions')
-    .all() as Array<{ role: UserRole; permission_key: string; allowed: number }>;
+usersRouter.get('/permissions/matrix', requirePermission('users.manage'), async (c) => {
+  const db = c.get('db');
+  const rows = await db.all<{ role: UserRole; permission_key: string; allowed: number }>(
+    'SELECT role, permission_key, allowed FROM role_permissions',
+  );
 
   const matrix: Record<string, Record<string, boolean>> = {};
   for (const r of USER_ROLES) {
@@ -150,77 +161,17 @@ usersRouter.get('/permissions/matrix', requirePermission('users.manage'), (_req,
     matrix[row.role][row.permission_key] = row.allowed === 1;
   }
 
-  res.json({
+  return c.json({
     definitions: PERMISSION_DEFINITIONS,
     matrix,
   });
 });
 
-usersRouter.put('/:id', requirePermission('users.manage'), (req, res) => {
-  const id = parseIdParam(req.params.id);
-  const data = parseBody(updateUserSchema, req.body);
-  const db = getDb();
-
-  const current = db.prepare('SELECT id, role, active FROM users WHERE id = ?').get(id) as
-    | { id: number; role: UserRole; active: number }
-    | undefined;
-  if (!current) {
-    throw new HttpError(404, 'Usuário não encontrado.');
-  }
-
-  const emailOwner = db.prepare('SELECT id FROM users WHERE email = ? AND id != ?').get(data.email, id);
-  if (emailOwner) {
-    throw new HttpError(409, 'Outro usuário já utiliza este e-mail.');
-  }
-
-  // Prevent disabling or demoting the last active administrator
-  if (current.role === 'ADMIN' && current.active === 1 && (data.role !== 'ADMIN' || !data.active)) {
-    const otherAdmins = db
-      .prepare("SELECT COUNT(*) as c FROM users WHERE role = 'ADMIN' AND active = 1 AND id != ?")
-      .get(id) as { c: number };
-    if (otherAdmins.c === 0) {
-      throw new HttpError(400, 'Não é possível desativar ou rebaixar o único administrador ativo.');
-    }
-  }
-
-  const now = new Date().toISOString();
-  withTransaction((tx) => {
-    if (data.password && data.password.length >= 6) {
-      tx.prepare(`
-        UPDATE users SET name = ?, email = ?, role = ?, active = ?, password_hash = ?, updated_at = ?
-        WHERE id = ?
-      `).run(data.name, data.email, data.role, data.active ? 1 : 0, hashPassword(data.password), now, id);
-    } else {
-      tx.prepare(`
-        UPDATE users SET name = ?, email = ?, role = ?, active = ?, updated_at = ?
-        WHERE id = ?
-      `).run(data.name, data.email, data.role, data.active ? 1 : 0, now, id);
-    }
-
-    if (!data.active) {
-      tx.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
-    }
-
-    logAudit(tx, {
-      userId: req.user!.id,
-      userName: req.user!.name,
-      action: 'USER_UPDATED',
-      module: 'USUARIOS',
-      entityType: 'user',
-      entityId: id,
-      details: { name: data.name, role: data.role, active: data.active, passwordChanged: Boolean(data.password) },
-      ipAddress: getClientIp(req),
-    });
-  });
-
-  res.json({ ok: true });
-});
-
-usersRouter.get('/audit/logs', requirePermission('audit.view'), (req, res) => {
-  const db = getDb();
-  const moduleFilter = typeof req.query.module === 'string' ? req.query.module.trim() : '';
-  const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
-  const limit = Math.min(200, Math.max(10, Number(req.query.limit) || 100));
+usersRouter.get('/audit/logs', requirePermission('audit.view'), async (c) => {
+  const db = c.get('db');
+  const moduleFilter = (c.req.query('module') ?? '').trim();
+  const search = (c.req.query('search') ?? '').trim();
+  const limit = Math.min(200, Math.max(10, Number(c.req.query('limit')) || 100));
 
   const conditions: string[] = [];
   const params: Array<string | number> = [];
@@ -236,14 +187,7 @@ usersRouter.get('/audit/logs', requirePermission('audit.view'), (req, res) => {
   }
 
   const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-  const rows = db
-    .prepare(`
-      SELECT id, user_id, user_name, action, module, entity_type, entity_id, details_json, ip_address, created_at
-      FROM audit_logs ${where}
-      ORDER BY id DESC
-      LIMIT ?
-    `)
-    .all(...params, limit) as Array<{
+  const rows = await db.all<{
     id: number;
     user_id: number | null;
     user_name: string;
@@ -254,9 +198,16 @@ usersRouter.get('/audit/logs', requirePermission('audit.view'), (req, res) => {
     details_json: string | null;
     ip_address: string | null;
     created_at: string;
-  }>;
+  }>(
+    `SELECT id, user_id, user_name, action, module, entity_type, entity_id, details_json, ip_address, created_at
+     FROM audit_logs ${where}
+     ORDER BY id DESC
+     LIMIT ?`,
+    ...params,
+    limit,
+  );
 
-  res.json({
+  return c.json({
     logs: rows.map((r) => ({
       id: r.id,
       userId: r.user_id,
@@ -270,4 +221,170 @@ usersRouter.get('/audit/logs', requirePermission('audit.view'), (req, res) => {
       createdAt: r.created_at,
     })),
   });
+});
+
+usersRouter.put('/:id', requirePermission('users.manage'), async (c) => {
+  const id = parseIdParam(c.req.param('id'));
+  const data = parseBody(updateUserSchema, await readJsonBody(c));
+  const db = c.get('db');
+  const user = c.get('user')!;
+
+  const current = await db.get<{ id: number; role: UserRole; active: number }>(
+    'SELECT id, role, active FROM users WHERE id = ?',
+    id,
+  );
+  if (!current) {
+    throw new HttpError(404, 'Usuário não encontrado.');
+  }
+
+  const emailOwner = await db.get('SELECT id FROM users WHERE email = ? AND id != ?', data.email, id);
+  if (emailOwner) {
+    throw new HttpError(409, 'Outro usuário já utiliza este e-mail.');
+  }
+
+  if (current.role === 'ADMIN' && current.active === 1 && (data.role !== 'ADMIN' || !data.active)) {
+    const otherAdmins = (await db.get<{ c: number }>(
+      "SELECT COUNT(*) as c FROM users WHERE role = 'ADMIN' AND active = 1 AND id != ?",
+      id,
+    )) ?? { c: 0 };
+    if (otherAdmins.c === 0) {
+      throw new HttpError(400, 'Não é possível desativar ou rebaixar o único administrador ativo.');
+    }
+  }
+
+  const now = new Date().toISOString();
+  const nextPasswordHash = data.password && data.password.length >= 6 ? await hashPassword(data.password) : null;
+  const ip = getClientIp(c);
+
+  await db.transaction(async (tx) => {
+    if (nextPasswordHash) {
+      await tx.run(
+        `UPDATE users SET name = ?, email = ?, role = ?, active = ?, password_hash = ?, updated_at = ?
+         WHERE id = ?`,
+        data.name,
+        data.email,
+        data.role,
+        data.active ? 1 : 0,
+        nextPasswordHash,
+        now,
+        id,
+      );
+    } else {
+      await tx.run(
+        `UPDATE users SET name = ?, email = ?, role = ?, active = ?, updated_at = ?
+         WHERE id = ?`,
+        data.name,
+        data.email,
+        data.role,
+        data.active ? 1 : 0,
+        now,
+        id,
+      );
+    }
+
+    // Revoke active sessions if user was deactivated, password reset, or role changed
+    if (!data.active || nextPasswordHash || current.role !== data.role) {
+      await tx.run('DELETE FROM sessions WHERE user_id = ?', id);
+    }
+
+    await logAudit(tx, {
+      userId: user.id,
+      userName: user.name,
+      action: 'USER_UPDATED',
+      module: 'USUARIOS',
+      entityType: 'user',
+      entityId: id,
+      details: { name: data.name, role: data.role, active: data.active, passwordChanged: Boolean(data.password) },
+      ipAddress: ip,
+    });
+  });
+
+  return c.json({ ok: true });
+});
+
+usersRouter.delete('/:id', requirePermission('users.manage'), async (c) => {
+  const id = parseIdParam(c.req.param('id'));
+  const db = c.get('db');
+  const currentUser = c.get('user')!;
+  const ip = getClientIp(c);
+
+  if (id === currentUser.id) {
+    throw new HttpError(400, 'Você não pode excluir o seu próprio usuário enquanto estiver logado.');
+  }
+
+  const target = await db.get<{ id: number; name: string; email: string; role: UserRole; active: number }>(
+    'SELECT id, name, email, role, active FROM users WHERE id = ?',
+    id,
+  );
+  if (!target) {
+    throw new HttpError(404, 'Usuário não encontrado.');
+  }
+
+  if (target.role === 'ADMIN' && target.active === 1) {
+    const otherAdmins = (await db.get<{ c: number }>(
+      "SELECT COUNT(*) as c FROM users WHERE role = 'ADMIN' AND active = 1 AND id != ?",
+      id,
+    )) ?? { c: 0 };
+    if (otherAdmins.c === 0) {
+      throw new HttpError(400, 'Não é possível excluir o único administrador ativo do sistema.');
+    }
+  }
+
+  const hasRefs = Boolean(
+    (await db.get('SELECT id FROM sales WHERE user_id = ? OR cancelled_by = ? LIMIT 1', id, id)) ||
+      (await db.get('SELECT id FROM stock_movements WHERE user_id = ? LIMIT 1', id)) ||
+      (await db.get('SELECT id FROM inventory_counts WHERE created_by = ? OR finalized_by = ? LIMIT 1', id, id)) ||
+      (await db.get('SELECT id FROM cash_registers WHERE opened_by = ? OR closed_by = ? LIMIT 1', id, id)) ||
+      (await db.get('SELECT id FROM loyalty_transactions WHERE user_id = ? LIMIT 1', id)) ||
+      (await db.get('SELECT id FROM purchase_orders WHERE created_by = ? OR received_by = ? LIMIT 1', id, id)) ||
+      (await db.get('SELECT id FROM financial_entries WHERE user_id = ? LIMIT 1', id)),
+  );
+
+  if (hasRefs) {
+    const now = new Date().toISOString();
+    await db.transaction(async (tx) => {
+      await tx.run('UPDATE users SET active = 0, updated_at = ? WHERE id = ?', now, id);
+      await tx.run('DELETE FROM sessions WHERE user_id = ?', id);
+      await logAudit(tx, {
+        userId: currentUser.id,
+        userName: currentUser.name,
+        action: 'USER_DEACTIVATED',
+        module: 'USUARIOS',
+        entityType: 'user',
+        entityId: id,
+        details: {
+          name: target.name,
+          email: target.email,
+          reason: 'Usuário possui histórico operacional; desativado com segurança.',
+        },
+        ipAddress: ip,
+      });
+    });
+
+    return c.json({
+      ok: true,
+      deactivatedOnly: true,
+      message:
+        'Este usuário possui histórico de vendas, estoque ou financeiro e foi desativado para preservar a integridade dos registros.',
+    });
+  }
+
+  await db.transaction(async (tx) => {
+    await tx.run('UPDATE system_settings SET updated_by = NULL WHERE updated_by = ?', id);
+    await tx.run('UPDATE audit_logs SET user_id = NULL WHERE user_id = ?', id);
+    await tx.run('DELETE FROM sessions WHERE user_id = ?', id);
+    await tx.run('DELETE FROM users WHERE id = ?', id);
+    await logAudit(tx, {
+      userId: currentUser.id,
+      userName: currentUser.name,
+      action: 'USER_DELETED',
+      module: 'USUARIOS',
+      entityType: 'user',
+      entityId: id,
+      details: { name: target.name, email: target.email, role: target.role },
+      ipAddress: ip,
+    });
+  });
+
+  return c.json({ ok: true, deactivatedOnly: false });
 });

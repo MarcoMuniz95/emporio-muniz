@@ -4,13 +4,6 @@ import { Lock, Mail, ShieldCheck, Store } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBranding } from '@/contexts/BrandingContext';
 
-const DEMO_ACCOUNTS = [
-  { role: 'Administrador', email: 'admin@emporiomuniz.com.br', pass: 'Admin@123' },
-  { role: 'Gerente', email: 'gerente@emporiomuniz.com.br', pass: 'Gerente@123' },
-  { role: 'Operador de Caixa', email: 'caixa@emporiomuniz.com.br', pass: 'Caixa@123' },
-  { role: 'Estoquista', email: 'estoque@emporiomuniz.com.br', pass: 'Estoque@123' },
-];
-
 export function LoginPage() {
   const { login } = useAuth();
   const { branding } = useBranding();
@@ -61,31 +54,15 @@ export function LoginPage() {
             </p>
           </div>
 
-          <div className="mt-8 space-y-2.5 rounded-[20px] border border-white/15 bg-white/8 p-3 text-xs">
+          <div className="mt-8 space-y-2 rounded-[20px] border border-white/15 bg-white/8 p-4 text-xs">
             <div className="flex items-center gap-2 font-semibold text-brand-bg">
-              <ShieldCheck className="h-4 w-4 text-brand-secondary" />
-              <span>Perfis de Acesso para Avaliação</span>
+              <ShieldCheck className="h-4 w-4 shrink-0 text-brand-secondary" />
+              <span>Ambiente Seguro &amp; Auditado</span>
             </div>
-            <p className="text-[11px] text-white/70">
-              Clique em um perfil abaixo para preencher o acesso inicial:
+            <p className="leading-relaxed text-white/75">
+              Acesso restrito a colaboradores autorizados com controle de permissões por perfil
+              (RBAC), proteção contra força bruta e trilha completa de auditoria.
             </p>
-            <div className="space-y-1.5 pt-1">
-              {DEMO_ACCOUNTS.map((acc) => (
-                <button
-                  key={acc.email}
-                  type="button"
-                  onClick={() => {
-                    setEmail(acc.email);
-                    setPassword(acc.pass);
-                    setError('');
-                  }}
-                  className="flex w-full items-center justify-between gap-2 rounded-lg bg-white/10 px-2.5 py-1.5 text-start transition hover:bg-white/20"
-                >
-                  <span className="font-medium text-white">{acc.role}</span>
-                  <span className="text-[10px] text-brand-bg/80">{acc.email.split('@')[0]}</span>
-                </button>
-              ))}
-            </div>
           </div>
         </div>
 
@@ -111,10 +88,11 @@ export function LoginPage() {
                 <Mail className="pointer-events-none absolute top-1/2 start-3.5 h-4 w-4 -translate-y-1/2 text-brand-text/40" />
                 <input
                   type="email"
+                  autoComplete="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="nome@emporiomuniz.com.br"
+                  placeholder="nome@empresa.com.br"
                   className="w-full rounded-xl border border-brand-text/15 bg-brand-muted/40 py-2.5 pe-4 ps-10 text-sm outline-none transition focus:border-brand-primary focus:bg-white"
                 />
               </div>
@@ -128,6 +106,7 @@ export function LoginPage() {
                 <Lock className="pointer-events-none absolute top-1/2 start-3.5 h-4 w-4 -translate-y-1/2 text-brand-text/40" />
                 <input
                   type="password"
+                  autoComplete="current-password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}

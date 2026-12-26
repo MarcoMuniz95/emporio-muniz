@@ -1,12 +1,15 @@
 node_modules/
 dist/
 dist-server/
+.cloudflare/
+.wrangler/
+.dev.vars*
 data/*.sqlite
 data/*.sqlite-wal
 data/*.sqlite-shm
 uploads/*
 !uploads/.gitkeep
-.env
+.env*
 *.log
 .agents/
 .claude/

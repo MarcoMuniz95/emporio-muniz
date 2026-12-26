@@ -9,12 +9,12 @@ const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'emporio-muniz-mod-'));
 const dbFile = path.join(tempDir, 'modules.sqlite');
 process.env.EMPORIO_DB_PATH = dbFile;
 
-const { bootstrapDatabase, createApp } = await import('../server/app.js');
-const { closeDb, getDb } = await import('../server/db/connection.js');
+const { bootstrapDatabase, startNodeServer } = await import('../server/nodeServer.js');
+const { closeDb, getRawSqliteDb } = await import('../server/db/connection.js');
 const { todayISODateSP, addDaysISODate } = await import('../shared/formatters.js');
 
 let baseUrl = '';
-let server: ReturnType<ReturnType<typeof createApp>['listen']>;
+let server: ReturnType<typeof startNodeServer>;
 
 async function api(route: string, opts: { method?: string; body?: unknown; cookie?: string } = {}) {
   const headers: Record<string, string> = {};
@@ -48,10 +48,10 @@ describe('Empório Muniz — Módulos Integrados (CRM, Fidelidade, Validade, Cai
   let adminCookie = '';
 
   before(async () => {
-    bootstrapDatabase({ seedDemo: true });
-    const app = createApp();
+    await bootstrapDatabase({ seedDemo: true });
+    server = startNodeServer(0, '127.0.0.1');
     await new Promise<void>((resolve) => {
-      server = app.listen(0, '127.0.0.1', () => {
+      server.once('listening', () => {
         const addr = server.address() as AddressInfo;
         baseUrl = `http://127.0.0.1:${addr.port}`;
         resolve();
@@ -182,7 +182,7 @@ describe('Empório Muniz — Módulos Integrados (CRM, Fidelidade, Validade, Cai
     });
     assert.equal(anon.status, 200);
 
-    const db = getDb();
+    const db = getRawSqliteDb();
     const anonRow = db.prepare('SELECT name, cpf, anonymized FROM customers WHERE id = ?').get(custId) as {
       name: string;
       cpf: string | null;
@@ -248,7 +248,7 @@ describe('Empório Muniz — Módulos Integrados (CRM, Fidelidade, Validade, Cai
     });
     assert.equal(discardRes.status, 200);
 
-    const db = getDb();
+    const db = getRawSqliteDb();
     const afterDiscard = db.prepare('SELECT stock_qty FROM products WHERE id = ?').get(prodId) as {
       stock_qty: number;
     };

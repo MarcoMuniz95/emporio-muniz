@@ -1,5 +1,5 @@
-import type { DatabaseSync } from 'node:sqlite';
 import { roundQty } from '../../shared/formatters.js';
+import type { DbClient } from '../db/client.js';
 import { HttpError } from '../utils/http.js';
 
 export type StockMovementType =
@@ -33,25 +33,28 @@ export interface AdjustStockInput {
   validateActive?: boolean;
 }
 
-export function adjustProductStock(tx: DatabaseSync, input: AdjustStockInput): {
+export async function adjustProductStock(
+  tx: DbClient,
+  input: AdjustStockInput,
+): Promise<{
   duplicate: boolean;
   qtyBefore: number;
   qtyAfter: number;
-} {
+}> {
   if (input.idempotencyKey) {
-    const dup = tx
-      .prepare('SELECT qty_before, qty_after FROM stock_movements WHERE idempotency_key = ?')
-      .get(input.idempotencyKey) as { qty_before: number; qty_after: number } | undefined;
+    const dup = await tx.get<{ qty_before: number; qty_after: number }>(
+      'SELECT qty_before, qty_after FROM stock_movements WHERE idempotency_key = ?',
+      input.idempotencyKey,
+    );
     if (dup) {
       return { duplicate: true, qtyBefore: dup.qty_before, qtyAfter: dup.qty_after };
     }
   }
 
-  const product = tx
-    .prepare('SELECT id, name, stock_qty, cost_cents, active FROM products WHERE id = ?')
-    .get(input.productId) as
-    | { id: number; name: string; stock_qty: number; cost_cents: number; active: number }
-    | undefined;
+  const product = await tx.get<{ id: number; name: string; stock_qty: number; cost_cents: number; active: number }>(
+    'SELECT id, name, stock_qty, cost_cents, active FROM products WHERE id = ?',
+    input.productId,
+  );
 
   if (!product) {
     throw new HttpError(404, 'Produto não encontrado.');
@@ -74,11 +77,10 @@ export function adjustProductStock(tx: DatabaseSync, input: AdjustStockInput): {
   const now = new Date().toISOString();
 
   if (input.batchId) {
-    const batch = tx
-      .prepare('SELECT id, product_id, current_qty, status FROM product_batches WHERE id = ?')
-      .get(input.batchId) as
-      | { id: number; product_id: number; current_qty: number; status: string }
-      | undefined;
+    const batch = await tx.get<{ id: number; product_id: number; current_qty: number; status: string }>(
+      'SELECT id, product_id, current_qty, status FROM product_batches WHERE id = ?',
+      input.batchId,
+    );
     if (!batch || batch.product_id !== input.productId) {
       throw new HttpError(400, 'Lote inválido para o produto selecionado.');
     }
@@ -90,7 +92,8 @@ export function adjustProductStock(tx: DatabaseSync, input: AdjustStockInput): {
       throw new HttpError(400, `Quantidade insuficiente no lote (disponível: ${batch.current_qty}).`);
     }
     const nextStatus = nextBatchQty === 0 ? 'ESGOTADO' : 'ATIVO';
-    tx.prepare('UPDATE product_batches SET current_qty = ?, status = ?, updated_at = ? WHERE id = ?').run(
+    await tx.run(
+      'UPDATE product_batches SET current_qty = ?, status = ?, updated_at = ? WHERE id = ?',
       nextBatchQty,
       nextStatus,
       now,
@@ -98,18 +101,13 @@ export function adjustProductStock(tx: DatabaseSync, input: AdjustStockInput): {
     );
   }
 
-  tx.prepare('UPDATE products SET stock_qty = ?, updated_at = ? WHERE id = ?').run(
-    qtyAfter,
-    now,
-    product.id,
-  );
+  await tx.run('UPDATE products SET stock_qty = ?, updated_at = ? WHERE id = ?', qtyAfter, now, product.id);
 
-  tx.prepare(`
-    INSERT INTO stock_movements (
+  await tx.run(
+    `INSERT INTO stock_movements (
       product_id, batch_id, type, qty_delta, qty_before, qty_after, unit_cost_cents,
       reason, reference_type, reference_id, idempotency_key, user_id, is_demo, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     product.id,
     input.batchId ?? null,
     input.type,
@@ -129,8 +127,8 @@ export function adjustProductStock(tx: DatabaseSync, input: AdjustStockInput): {
   return { duplicate: false, qtyBefore, qtyAfter };
 }
 
-export function deductStockFEFO(
-  tx: DatabaseSync,
+export async function deductStockFEFO(
+  tx: DbClient,
   params: {
     productId: number;
     qtyToDeduct: number;
@@ -140,19 +138,22 @@ export function deductStockFEFO(
     userId: number;
     isDemo?: boolean;
   },
-): {
+): Promise<{
   qtyBefore: number;
   qtyAfter: number;
   unitCostCents: number;
   productName: string;
   unit: string;
   batchAllocations: BatchAllocation[];
-} {
-  const product = tx
-    .prepare('SELECT id, name, unit, stock_qty, cost_cents, active FROM products WHERE id = ?')
-    .get(params.productId) as
-    | { id: number; name: string; unit: string; stock_qty: number; cost_cents: number; active: number }
-    | undefined;
+}> {
+  const product = await tx.get<{
+    id: number;
+    name: string;
+    unit: string;
+    stock_qty: number;
+    cost_cents: number;
+    active: number;
+  }>('SELECT id, name, unit, stock_qty, cost_cents, active FROM products WHERE id = ?', params.productId);
 
   if (!product) {
     throw new HttpError(404, 'Produto não encontrado.');
@@ -176,14 +177,13 @@ export function deductStockFEFO(
   }
 
   const now = new Date().toISOString();
-  const activeBatches = tx
-    .prepare(`
-      SELECT id, batch_code, current_qty
-      FROM product_batches
-      WHERE product_id = ? AND status = 'ATIVO' AND current_qty > 0
-      ORDER BY expiry_date ASC, id ASC
-    `)
-    .all(product.id) as Array<{ id: number; batch_code: string; current_qty: number }>;
+  const activeBatches = await tx.all<{ id: number; batch_code: string; current_qty: number }>(
+    `SELECT id, batch_code, current_qty
+     FROM product_batches
+     WHERE product_id = ? AND status = 'ATIVO' AND current_qty > 0
+     ORDER BY expiry_date ASC, id ASC`,
+    product.id,
+  );
 
   let remaining = needed;
   const batchAllocations: BatchAllocation[] = [];
@@ -194,7 +194,8 @@ export function deductStockFEFO(
     if (take <= 0) continue;
 
     const nextBatchQty = roundQty(b.current_qty - take);
-    tx.prepare('UPDATE product_batches SET current_qty = ?, status = ?, updated_at = ? WHERE id = ?').run(
+    await tx.run(
+      'UPDATE product_batches SET current_qty = ?, status = ?, updated_at = ? WHERE id = ?',
       nextBatchQty,
       nextBatchQty === 0 ? 'ESGOTADO' : 'ATIVO',
       now,
@@ -204,18 +205,13 @@ export function deductStockFEFO(
     remaining = roundQty(remaining - take);
   }
 
-  tx.prepare('UPDATE products SET stock_qty = ?, updated_at = ? WHERE id = ?').run(
-    qtyAfter,
-    now,
-    product.id,
-  );
+  await tx.run('UPDATE products SET stock_qty = ?, updated_at = ? WHERE id = ?', qtyAfter, now, product.id);
 
-  tx.prepare(`
-    INSERT INTO stock_movements (
+  await tx.run(
+    `INSERT INTO stock_movements (
       product_id, batch_id, type, qty_delta, qty_before, qty_after, unit_cost_cents,
       reason, reference_type, reference_id, user_id, is_demo, created_at
-    ) VALUES (?, ?, 'VENDA', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
+    ) VALUES (?, ?, 'VENDA', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     product.id,
     batchAllocations[0]?.batchId ?? null,
     -needed,
@@ -240,8 +236,8 @@ export function deductStockFEFO(
   };
 }
 
-export function restoreStockFromAllocations(
-  tx: DatabaseSync,
+export async function restoreStockFromAllocations(
+  tx: DbClient,
   params: {
     productId: number;
     qtyToRestore: number;
@@ -253,10 +249,11 @@ export function restoreStockFromAllocations(
     userId: number;
     isDemo?: boolean;
   },
-): void {
-  const product = tx
-    .prepare('SELECT id, stock_qty FROM products WHERE id = ?')
-    .get(params.productId) as { id: number; stock_qty: number } | undefined;
+): Promise<void> {
+  const product = await tx.get<{ id: number; stock_qty: number }>(
+    'SELECT id, stock_qty FROM products WHERE id = ?',
+    params.productId,
+  );
   if (!product) return;
 
   const now = new Date().toISOString();
@@ -265,12 +262,14 @@ export function restoreStockFromAllocations(
   const qtyAfter = roundQty(qtyBefore + restoreQty);
 
   for (const alloc of params.batchAllocations) {
-    const batch = tx
-      .prepare('SELECT id, current_qty, status FROM product_batches WHERE id = ?')
-      .get(alloc.batchId) as { id: number; current_qty: number; status: string } | undefined;
+    const batch = await tx.get<{ id: number; current_qty: number; status: string }>(
+      'SELECT id, current_qty, status FROM product_batches WHERE id = ?',
+      alloc.batchId,
+    );
     if (batch && batch.status !== 'DESCARTADO') {
       const nextBatchQty = roundQty(batch.current_qty + alloc.qty);
-      tx.prepare('UPDATE product_batches SET current_qty = ?, status = ?, updated_at = ? WHERE id = ?').run(
+      await tx.run(
+        'UPDATE product_batches SET current_qty = ?, status = ?, updated_at = ? WHERE id = ?',
         nextBatchQty,
         nextBatchQty > 0 ? 'ATIVO' : 'ESGOTADO',
         now,
@@ -279,18 +278,13 @@ export function restoreStockFromAllocations(
     }
   }
 
-  tx.prepare('UPDATE products SET stock_qty = ?, updated_at = ? WHERE id = ?').run(
-    qtyAfter,
-    now,
-    product.id,
-  );
+  await tx.run('UPDATE products SET stock_qty = ?, updated_at = ? WHERE id = ?', qtyAfter, now, product.id);
 
-  tx.prepare(`
-    INSERT INTO stock_movements (
+  await tx.run(
+    `INSERT INTO stock_movements (
       product_id, batch_id, type, qty_delta, qty_before, qty_after, unit_cost_cents,
       reason, reference_type, reference_id, user_id, is_demo, created_at
-    ) VALUES (?, ?, 'CANCELAMENTO_VENDA', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
+    ) VALUES (?, ?, 'CANCELAMENTO_VENDA', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     product.id,
     params.batchAllocations[0]?.batchId ?? null,
     restoreQty,

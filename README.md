@@ -9,14 +9,14 @@ Plataforma web completa (ERP + CRM + PDV) desenvolvida em **português brasileir
 Como o repositório foi iniciado do zero, adotou-se uma stack TypeScript ponta a ponta, modular e autocontida (zero dependência de servidor externo de banco para execução imediata):
 
 - **Frontend:** React 19 + TypeScript + Vite 8 + Tailwind CSS v4 + React Router 7 + Recharts + Lucide Icons.
-- **Backend / API REST:** Node.js (v26) + Express 5 + Zod (validação estrita de payloads) + `node:sqlite` (`DatabaseSync` com `PRAGMA foreign_keys = ON`, modo `WAL` e transações ACID `BEGIN IMMEDIATE` para operações críticas).
-- **Persistência Relacional:** Banco SQLite relacional (`data/emporio-muniz.sqlite`) com 20 tabelas normalizadas e integridade referencial. Todos os valores monetários são armazenados em centavos inteiros (`INTEGER`) para eliminar imprecisões de ponto flutuante.
+- **Backend / API REST:** Hono + TypeScript + Zod + Web Crypto API (PBKDF2-SHA256), rodando nativamente tanto em **Cloudflare Workers + D1 (Plano Gratuito)** quanto localmente em Node.js (`@hono/node-server` + `node:sqlite`).
+- **Persistência Relacional:** Banco SQLite / **Cloudflare D1** com 21 tabelas normalizadas (incluindo `media_assets` para armazenar logos e fotos de produtos sem exigir Cloudflare R2 ou add-ons pagos). Todos os valores monetários são armazenados em centavos inteiros (`INTEGER`) para eliminar imprecisões de ponto flutuante.
 - **Segurança, Autenticação e RBAC:**
-  - Senhas com hash `scrypt` + salt aleatório de 16 bytes e comparação em tempo constante (`crypto.timingSafeEqual`).
-  - Sessões persistidas em banco com token SHA-256 em cookie `HttpOnly` e `SameSite=Lax`.
+  - Senhas com hash PBKDF2-HMAC-SHA256 (Web Crypto API nativa) + salt aleatório de 16 bytes e comparação em tempo constante.
+  - Sessões persistidas em banco com token SHA-256 em cookie `HttpOnly`, `SameSite=Lax` (e `Secure` em HTTPS).
   - Controle de acesso granular baseado em perfis (`ADMIN`, `GERENTE`, `CAIXA`, `ESTOQUISTA`) validado tanto nas rotas da API quanto na interface.
 - **Configurações Regionais:** Moeda `R$` (`pt-BR`), datas `DD/MM/AAAA`, fuso horário `America/Sao_Paulo`.
-- **Exportações:** PDF formatado com `jsPDF` + `jspdf-autotable` e planilhas reais `.xlsx` geradas no servidor com `ExcelJS`.
+- **Exportações:** PDF formatado com `jsPDF` + `jspdf-autotable` e planilhas reais `.xlsx` geradas por um gerador OOXML puro em TypeScript (zero dependências Node, compatível com Cloudflare Workers).
 
 ---
 
@@ -49,21 +49,24 @@ Em **Configurações → Gerenciamento de Dados de Demonstração**, o administr
 
 ---
 
-## 4. Como Executar
+## 4. Como Executar e Hospedar na Cloudflare (Plano Gratuito)
 
 ```bash
 # Instalar dependências
 npm install
 
-# Executar em desenvolvimento (API :3001 + Vite :5173)
+# Desenvolvimento local no runtime Cloudflare Workers + D1 local (porta 5173)
 npm run dev
 
 # Executar suíte de testes automatizados
 npm test
 
-# Gerar build de produção (frontend + servidor)
+# Gerar build de produção (TypeScript + Cloudflare Worker + Static Assets)
 npm run build
 
-# Executar em produção (porta 3001 servindo API e SPA)
-npm start
+# Autenticar na Cloudflare (uma única vez) e publicar no plano gratuito (*.workers.dev)
+npx cf auth login
+npm run deploy
 ```
+
+> **Plano Gratuito Cloudflare:** o sistema utiliza **Cloudflare Workers Free + Workers Static Assets + D1 Free** (configurado em `cloudflare.config.ts` e `migrations/0001_init.sql`). O banco D1 `emporio-muniz-db` é provisionado automaticamente no deploy e inicializado no primeiro acesso; logos e imagens de produtos são armazenados na tabela `media_assets` do D1, sem necessidade de R2 ou serviços pagos.

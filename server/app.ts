@@ -1,9 +1,5 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import express, { type NextFunction, type Request, type Response } from 'express';
-import { getDb } from './db/connection.js';
-import { initializeSchema } from './db/schema.js';
-import { ensureSystemDefaults, seedDemoDataIfNeeded } from './db/seed.js';
+import { Hono, type Context } from 'hono';
+import type { DbClient } from './db/client.js';
 import { authRouter } from './routes/auth.js';
 import { customersRouter } from './routes/customers.js';
 import { dashboardRouter } from './routes/dashboard.js';
@@ -18,69 +14,133 @@ import { stockRouter } from './routes/stock.js';
 import { suppliersRouter } from './routes/suppliers.js';
 import { usersRouter } from './routes/users.js';
 import { validityRouter } from './routes/validity.js';
-import { HttpError } from './utils/http.js';
+import type { AppEnv } from './types.js';
+import { base64ToBytes } from './utils/crypto.js';
+import { HttpError, isSecureRequest } from './utils/http.js';
 
-export function bootstrapDatabase(options?: { seedDemo?: boolean }): void {
-  const db = getDb();
-  initializeSchema(db);
-  ensureSystemDefaults(db);
-  if (options?.seedDemo !== false) {
-    seedDemoDataIfNeeded(db, false);
-  }
-}
+export type DbResolver = (c: Context<AppEnv>) => Promise<DbClient> | DbClient;
 
-export function createApp() {
-  const app = express();
-  app.use(express.json({ limit: '5mb' }));
+const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const MAX_UPLOAD_BODY_BYTES = 2.5 * 1024 * 1024;
+const MAX_API_BODY_BYTES = 512 * 1024;
 
-  const uploadsDir = path.resolve(process.cwd(), 'uploads');
-  if (!fs.existsSync(uploadsDir)) {
-    fs.mkdirSync(uploadsDir, { recursive: true });
-  }
-  app.use('/uploads', express.static(uploadsDir));
+export function createApiApp(resolveDb: DbResolver) {
+  const app = new Hono<AppEnv>();
 
-  app.get('/api/health', (_req, res) => {
-    res.json({ status: 'ok', service: 'emporio-muniz-erp-crm', timezone: 'America/Sao_Paulo' });
+  // Global security headers + payload size guard + CSRF protection for mutating API routes
+  app.use('*', async (c, next) => {
+    const method = c.req.method.toUpperCase();
+    const pathname = new URL(c.req.url).pathname;
+
+    // 1. CSRF check on state-changing API requests
+    if (pathname.startsWith('/api/') && MUTATING_METHODS.has(method)) {
+      const secFetchSite = c.req.header('sec-fetch-site');
+      if (secFetchSite === 'cross-site') {
+        return c.json({ error: 'Requisição bloqueada pela política de segurança (CSRF).' }, 403);
+      }
+      const origin = c.req.header('origin');
+      if (origin) {
+        try {
+          const originHost = new URL(origin).host.toLowerCase();
+          const reqHost = (c.req.header('host') || new URL(c.req.url).host).toLowerCase();
+          if (originHost !== reqHost) {
+            return c.json({ error: 'Origem da requisição não autorizada.' }, 403);
+          }
+        } catch {
+          return c.json({ error: 'Cabeçalho Origin inválido.' }, 403);
+        }
+      }
+
+      // 2. Request payload size limit
+      const contentLengthHeader = c.req.header('content-length');
+      if (contentLengthHeader) {
+        const len = Number(contentLengthHeader);
+        const isUploadRoute = pathname.endsWith('/upload-logo') || pathname.endsWith('/upload-image');
+        const limit = isUploadRoute ? MAX_UPLOAD_BODY_BYTES : MAX_API_BODY_BYTES;
+        if (Number.isFinite(len) && len > limit) {
+          return c.json({ error: 'Payload excede o tamanho máximo permitido.' }, 413);
+        }
+      }
+    }
+
+    const db = await resolveDb(c);
+    c.set('db', db);
+    await next();
+
+    // 3. Apply defensive security headers
+    c.res.headers.set('X-Content-Type-Options', 'nosniff');
+    c.res.headers.set('X-Frame-Options', 'DENY');
+    c.res.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+    c.res.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    if (isSecureRequest(c)) {
+      c.res.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+    if (pathname.startsWith('/api/') && !c.res.headers.has('Cache-Control')) {
+      c.res.headers.set('Cache-Control', 'no-store');
+    }
   });
 
-  app.use('/api/auth', authRouter);
-  app.use('/api/users', usersRouter);
-  app.use('/api/settings', settingsRouter);
-  app.use('/api/dashboard', dashboardRouter);
-  app.use('/api/products', productsRouter);
-  app.use('/api/suppliers', suppliersRouter);
-  app.use('/api/stock', stockRouter);
-  app.use('/api/validity', validityRouter);
-  app.use('/api/pdv', pdvRouter);
-  app.use('/api/customers', customersRouter);
-  app.use('/api/purchases', purchasesRouter);
-  app.use('/api/financial', financialRouter);
-  app.use('/api/loyalty', loyaltyRouter);
-  app.use('/api/reports', reportsRouter);
+  // Serve uploaded logos and product images stored in D1 / SQLite media_assets
+  app.get('/uploads/:filename', async (c) => {
+    const filename = c.req.param('filename');
+    if (!/^[a-zA-Z0-9._-]+$/.test(filename)) {
+      return c.text('Arquivo inválido.', 400);
+    }
+    const db = c.get('db');
+    const asset = await db.get<{ content_type: string; data_base64: string }>(
+      'SELECT content_type, data_base64 FROM media_assets WHERE filename = ?',
+      filename,
+    );
+    if (!asset) {
+      return c.text('Imagem não encontrada.', 404);
+    }
+    const bytes = base64ToBytes(asset.data_base64);
+    return new Response(bytes as BodyInit, {
+      status: 200,
+      headers: {
+        'Content-Type': asset.content_type,
+        'Cache-Control': 'public, max-age=31536000, immutable',
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'none'; sandbox",
+      },
+    });
+  });
+
+  app.get('/api/health', (c) => {
+    return c.json({
+      status: 'ok',
+      service: 'emporio-muniz-erp-crm',
+      timezone: 'America/Sao_Paulo',
+      runtime: c.get('db').dialect,
+    });
+  });
+
+  app.route('/api/auth', authRouter);
+  app.route('/api/users', usersRouter);
+  app.route('/api/settings', settingsRouter);
+  app.route('/api/dashboard', dashboardRouter);
+  app.route('/api/products', productsRouter);
+  app.route('/api/suppliers', suppliersRouter);
+  app.route('/api/stock', stockRouter);
+  app.route('/api/validity', validityRouter);
+  app.route('/api/pdv', pdvRouter);
+  app.route('/api/customers', customersRouter);
+  app.route('/api/purchases', purchasesRouter);
+  app.route('/api/financial', financialRouter);
+  app.route('/api/loyalty', loyaltyRouter);
+  app.route('/api/reports', reportsRouter);
 
   // Unknown API routes return 404 JSON
-  app.use('/api', (_req, res) => {
-    res.status(404).json({ error: 'Endpoint não encontrado.' });
+  app.all('/api/*', (c) => {
+    return c.json({ error: 'Endpoint não encontrado.' }, 404);
   });
 
-  // In production, serve built Vite SPA
-  const distDir = path.resolve(process.cwd(), 'dist');
-  if (fs.existsSync(distDir)) {
-    app.use(express.static(distDir));
-    app.get('/{*splat}', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
-    });
-  }
-
-  // Centralized error handler
-  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  app.onError((err, c) => {
     if (err instanceof HttpError) {
-      res.status(err.status).json({ error: err.message, details: err.details });
-      return;
+      return c.json({ error: err.message, details: err.details }, err.status as 400);
     }
-    const message = err instanceof Error ? err.message : 'Erro interno do servidor.';
     console.error('[API Error]', err);
-    res.status(500).json({ error: message });
+    return c.json({ error: 'Erro interno do servidor. Tente novamente.' }, 500);
   });
 
   return app;

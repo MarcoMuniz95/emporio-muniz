@@ -1,46 +1,38 @@
-import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
-import { Router } from 'express';
+import { Hono } from 'hono';
 import { z } from 'zod';
 import { DEFAULT_BRANDING } from '../../shared/constants.js';
 import type { BrandingConfig } from '../../shared/types.js';
-import { getDb, withTransaction } from '../db/connection.js';
+import type { DbClient } from '../db/client.js';
 import { clearDemoData, seedDemoDataIfNeeded } from '../db/seed.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
+import type { AppEnv } from '../types.js';
 import { logAudit } from '../utils/audit.js';
-import { getClientIp, HttpError, parseBody } from '../utils/http.js';
+import { randomHex } from '../utils/crypto.js';
+import { getClientIp, parseBody, readJsonBody } from '../utils/http.js';
+import { isSafeImageUrl, validateImageDataUrl } from '../utils/media.js';
 
-export const settingsRouter = Router();
+export const settingsRouter = new Hono<AppEnv>();
 
-export function getBrandingConfig(): BrandingConfig {
-  const db = getDb();
-  const row = db.prepare("SELECT value_json FROM system_settings WHERE key = 'branding'").get() as
-    | { value_json: string }
-    | undefined;
+export async function getBrandingConfig(db: DbClient): Promise<BrandingConfig> {
+  const row = await db.get<{ value_json: string }>(
+    "SELECT value_json FROM system_settings WHERE key = 'branding'",
+  );
   if (!row) return { ...DEFAULT_BRANDING };
   return { ...DEFAULT_BRANDING, ...(JSON.parse(row.value_json) as Partial<BrandingConfig>) };
 }
 
 // Public read-only endpoint so Login screen & page title load brand identity before authentication
-settingsRouter.get('/public-branding', (_req, res) => {
-  res.json({ branding: getBrandingConfig() });
+settingsRouter.get('/public-branding', async (c) => {
+  return c.json({ branding: await getBrandingConfig(c.get('db')) });
 });
 
-// All remaining settings endpoints require authentication
-settingsRouter.use(requireAuth);
-
-export function getSettingsPayload() {
-  const db = getDb();
-  const rows = db.prepare('SELECT key, value_json FROM system_settings').all() as Array<{
-    key: string;
-    value_json: string;
-  }>;
+export async function getSettingsPayload(db: DbClient) {
+  const rows = await db.all<{ key: string; value_json: string }>('SELECT key, value_json FROM system_settings');
   const map = new Map(rows.map((r) => [r.key, JSON.parse(r.value_json)]));
 
-  const demoProducts = (db.prepare('SELECT COUNT(*) as c FROM products WHERE is_demo = 1').get() as { c: number }).c;
-  const demoSales = (db.prepare('SELECT COUNT(*) as c FROM sales WHERE is_demo = 1').get() as { c: number }).c;
-  const demoCustomers = (db.prepare('SELECT COUNT(*) as c FROM customers WHERE is_demo = 1').get() as { c: number }).c;
+  const demoProducts = ((await db.get<{ c: number }>('SELECT COUNT(*) as c FROM products WHERE is_demo = 1')) ?? { c: 0 }).c;
+  const demoSales = ((await db.get<{ c: number }>('SELECT COUNT(*) as c FROM sales WHERE is_demo = 1')) ?? { c: 0 }).c;
+  const demoCustomers = ((await db.get<{ c: number }>('SELECT COUNT(*) as c FROM customers WHERE is_demo = 1')) ?? { c: 0 }).c;
 
   return {
     branding: { ...DEFAULT_BRANDING, ...(map.get('branding') ?? {}) },
@@ -65,7 +57,14 @@ const settingsUpdateSchema = z.object({
       appName: z.string().trim().min(2, 'Informe o nome da marca/empresa.').max(60),
       tagline: z.string().trim().max(60).optional().default('ERP & CRM'),
       loginDescription: z.string().trim().max(240).optional().default(''),
-      logoUrl: z.string().trim().max(500).nullable().optional().default(null),
+      logoUrl: z
+        .string()
+        .trim()
+        .max(500)
+        .nullable()
+        .optional()
+        .default(null)
+        .refine((v) => isSafeImageUrl(v), 'URL de logo inválida. Utilize um upload local ou HTTPS.'),
       primaryColor: hexColor,
       secondaryColor: hexColor,
       backgroundColor: hexColor,
@@ -121,97 +120,95 @@ const uploadLogoSchema = z.object({
   dataUrl: z.string().startsWith('data:image/'),
 });
 
-settingsRouter.post('/upload-logo', requirePermission('settings.manage'), (req, res) => {
-  const { dataUrl } = parseBody(uploadLogoSchema, req.body);
-  const match = dataUrl.match(/^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=]+)$/);
-  if (!match) {
-    throw new HttpError(400, 'Formato inválido para logo. Utilize PNG, JPG ou WEBP.');
-  }
-  const ext = match[1] === 'jpeg' ? 'jpg' : match[1];
-  const buffer = Buffer.from(match[2], 'base64');
-  if (buffer.length > 2 * 1024 * 1024) {
-    throw new HttpError(400, 'A imagem do logo deve ter no máximo 2 MB.');
-  }
+settingsRouter.post('/upload-logo', requireAuth, requirePermission('settings.manage'), async (c) => {
+  const { dataUrl } = parseBody(uploadLogoSchema, await readJsonBody(c));
+  const decoded = validateImageDataUrl(dataUrl);
 
-  const uploadsDir = path.resolve(process.cwd(), 'uploads');
-  if (!fs.existsSync(uploadsDir)) {
-    fs.mkdirSync(uploadsDir, { recursive: true });
-  }
-  const fileName = `logo-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${ext}`;
-  fs.writeFileSync(path.join(uploadsDir, fileName), buffer);
+  const fileName = `logo-${Date.now()}-${randomHex(4)}.${decoded.ext}`;
+  const db = c.get('db');
+  await db.run(
+    `INSERT INTO media_assets (filename, content_type, data_base64, size_bytes, created_at)
+     VALUES (?, ?, ?, ?, ?)`,
+    fileName,
+    decoded.contentType,
+    decoded.base64Data,
+    decoded.sizeBytes,
+    new Date().toISOString(),
+  );
 
-  res.json({ url: `/uploads/${fileName}` });
+  return c.json({ url: `/uploads/${fileName}` });
 });
 
-settingsRouter.get('/', (_req, res) => {
-  res.json(getSettingsPayload());
+settingsRouter.get('/', requireAuth, async (c) => {
+  return c.json(await getSettingsPayload(c.get('db')));
 });
 
-settingsRouter.put('/', requirePermission('settings.manage'), (req, res) => {
-  const data = parseBody(settingsUpdateSchema, req.body);
+settingsRouter.put('/', requireAuth, requirePermission('settings.manage'), async (c) => {
+  const data = parseBody(settingsUpdateSchema, await readJsonBody(c));
   const now = new Date().toISOString();
+  const db = c.get('db');
+  const user = c.get('user')!;
+  const ip = getClientIp(c);
 
-  withTransaction((tx) => {
-    const upsert = tx.prepare(`
-      INSERT INTO system_settings (key, value_json, updated_at, updated_by)
-      VALUES (?, ?, ?, ?)
-      ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at, updated_by = excluded.updated_by
-    `);
+  await db.transaction(async (tx) => {
+    const upsert = async (key: string, val: unknown) => {
+      await tx.run(
+        `INSERT INTO system_settings (key, value_json, updated_at, updated_by)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+        key,
+        JSON.stringify(val),
+        now,
+        user.id,
+      );
+    };
 
-    if (data.branding) {
-      upsert.run('branding', JSON.stringify(data.branding), now, req.user!.id);
-    }
-    if (data.storeProfile) {
-      upsert.run('store_profile', JSON.stringify(data.storeProfile), now, req.user!.id);
-    }
+    if (data.branding) await upsert('branding', data.branding);
+    if (data.storeProfile) await upsert('store_profile', data.storeProfile);
     if (data.alertsConfig) {
       const sorted = [...new Set(data.alertsConfig.validityDays)].sort((a, b) => b - a);
-      upsert.run(
-        'alerts_config',
-        JSON.stringify({ ...data.alertsConfig, validityDays: sorted }),
-        now,
-        req.user!.id,
-      );
+      await upsert('alerts_config', { ...data.alertsConfig, validityDays: sorted });
     }
-    if (data.paymentMethods) {
-      upsert.run('payment_methods', JSON.stringify(data.paymentMethods), now, req.user!.id);
-    }
-    if (data.loyaltyConfig) {
-      upsert.run('loyalty_config', JSON.stringify(data.loyaltyConfig), now, req.user!.id);
-    }
+    if (data.paymentMethods) await upsert('payment_methods', data.paymentMethods);
+    if (data.loyaltyConfig) await upsert('loyalty_config', data.loyaltyConfig);
 
-    logAudit(tx, {
-      userId: req.user!.id,
-      userName: req.user!.name,
+    await logAudit(tx, {
+      userId: user.id,
+      userName: user.name,
       action: 'SETTINGS_UPDATED',
       module: 'CONFIGURACOES',
       entityType: 'system_settings',
       details: { sections: Object.keys(data) },
-      ipAddress: getClientIp(req),
+      ipAddress: ip,
     });
   });
 
-  res.json(getSettingsPayload());
+  return c.json(await getSettingsPayload(db));
 });
 
-settingsRouter.post('/demo/clear', requirePermission('settings.manage'), (req, res) => {
-  withTransaction((tx) => {
-    clearDemoData(tx, { id: req.user!.id, name: req.user!.name });
+settingsRouter.post('/demo/clear', requireAuth, requirePermission('settings.manage'), async (c) => {
+  const db = c.get('db');
+  const user = c.get('user')!;
+  await db.transaction(async (tx) => {
+    await clearDemoData(tx, { id: user.id, name: user.name });
   });
-  res.json(getSettingsPayload());
+  return c.json(await getSettingsPayload(db));
 });
 
-settingsRouter.post('/demo/seed', requirePermission('settings.manage'), (req, res) => {
-  withTransaction((tx) => {
-    seedDemoDataIfNeeded(tx, true);
-    logAudit(tx, {
-      userId: req.user!.id,
-      userName: req.user!.name,
+settingsRouter.post('/demo/seed', requireAuth, requirePermission('settings.manage'), async (c) => {
+  const db = c.get('db');
+  const user = c.get('user')!;
+  const ip = getClientIp(c);
+  await db.transaction(async (tx) => {
+    await seedDemoDataIfNeeded(tx, true);
+    await logAudit(tx, {
+      userId: user.id,
+      userName: user.name,
       action: 'DEMO_DATA_SEEDED',
       module: 'CONFIGURACOES',
       entityType: 'system',
-      ipAddress: getClientIp(req),
+      ipAddress: ip,
     });
   });
-  res.json(getSettingsPayload());
+  return c.json(await getSettingsPayload(db));
 });
