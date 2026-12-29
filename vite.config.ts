@@ -4,8 +4,10 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
+const isDesktopBuild = process.env.BUILD_TARGET === 'desktop';
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), cloudflare()],
+  plugins: isDesktopBuild ? [react(), tailwindcss()] : [react(), tailwindcss(), cloudflare()],
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, 'src'),

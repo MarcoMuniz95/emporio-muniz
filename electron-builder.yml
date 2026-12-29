@@ -1,0 +1,29 @@
+appId: br.com.emporiomuniz.erpcrm
+productName: Empório Muniz
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**/*
+  - dist-server/**/*
+  - build/icon.png
+  - package.json
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+  signExecutable: false
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Empório Muniz
+  installerLanguages:
+    - pt_BR
+  language: "1046"
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  artifactName: "Emporio-Muniz-Setup-${version}.exe"

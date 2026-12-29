@@ -24,6 +24,7 @@
     "src",
     "shared",
     "server",
+    "electron",
     "worker",
     "tests",
     "vite.config.ts",

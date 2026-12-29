@@ -70,3 +70,20 @@ npm run deploy
 ```
 
 > **Plano Gratuito Cloudflare:** o sistema utiliza **Cloudflare Workers Free + Workers Static Assets + D1 Free** (configurado em `cloudflare.config.ts` e `migrations/0001_init.sql`). O banco D1 `emporio-muniz-db` é provisionado automaticamente no deploy e inicializado no primeiro acesso; logos e imagens de produtos são armazenados na tabela `media_assets` do D1, sem necessidade de R2 ou serviços pagos.
+
+---
+
+## 5. Instalador Desktop para Windows (.exe)
+
+O projeto também gera um aplicativo desktop nativo para Windows (x64) com servidor local e banco SQLite (`node:sqlite`) embutidos — sem precisar instalar Node.js nem configurar servidor externo.
+
+```bash
+# Gerar o instalador NSIS em release/Emporio-Muniz-Setup-1.0.0.exe
+npm run desktop:build
+
+# Executar localmente no modo desktop (Electron) para desenvolvimento
+npm run desktop:start
+```
+
+- **Persistência segura:** o banco de dados local fica salvo em `%APPDATA%\Empório Muniz\data\emporio-muniz.sqlite`, preservando todos os registros entre atualizações do instalador.
+- **Download pronto:** você também pode baixar o arquivo `Emporio-Muniz-Setup-1.0.0.exe` diretamente na aba **Releases** deste repositório no GitHub.
